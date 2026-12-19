@@ -16,7 +16,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment: production
+    environment: Productions
     env:
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ ! "$VERCEL_PROJECT_ID" =~ ^prj_[[:alnum:]]+$ || ! "$VERCEL_ORG_ID" =~ ^team_[[:alnum:]]+$ ]]; then
-            echo "::error::Set VERCEL_PROJECT_ID and VERCEL_ORG_ID in the GitHub production environment."
+            echo "::error::Set VERCEL_PROJECT_ID and VERCEL_ORG_ID in the GitHub Productions environment."
             exit 1
           fi
 
@@ -55,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$VERCEL_TOKEN" ]]; then
-            echo "::error::Add the scoped VERCEL_TOKEN as a secret in the GitHub production environment."
+            echo "::error::Add the scoped VERCEL_TOKEN as a secret in the GitHub Productions environment."
             exit 1
           fi
           vercel pull --yes --environment=production
