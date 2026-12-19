@@ -1,0 +1,24 @@
+# Security controls and release gates
+
+This is an engineering implementation aligned with selected ISO/IEC 27001:2022 risk-management principles, NIST CSF 2.0 outcomes and NIST SP 800-63B-4 authentication guidance. Neither the application nor any deployment has been certified or independently audited. ISO 27001 is an organizational information-security management system standard, not an app checklist. NIST CSF is an outcome-based framework.
+
+## Controls implemented or retained
+| Area | Control |
+|---|---|
+| Identify / Govern | Documented data flows, cloud setup, trust boundaries, private local records, explicit user confirmation for financial changes. |
+| Protect / authentication | Firebase Admin validates issuer/audience/signature, verified provider and recent authentication; Firebase phone verification uses its required abuse defenses. One-use Android sign-in tickets expire in 10 minutes and use a 256-bit verifier. Server sessions are random 256-bit tokens, hashed server-side, expire after eight hours, and are revoked on logout. App idle timeout is 30 minutes. |
+| Protect / passwords | New local passwords >=15 chars, no arbitrary composition requirement, basic predictable-password rejection; PBKDF2-SHA256 600,000 iterations with per-user random salt. Existing password hashes upgrade after successful local sign-in. New installations no longer ship a default admin. Old must-change accounts enter a password-change-only screen. Existing app lock and biometric support remain; new PIN hashes use 600k iterations and wrong PIN throttling persists for five minutes. |
+| Protect / authorization | Server verifies a member's verified Firebase UID plus existing capability migration, limits creator-only access management, validates inputs, keeps server revisions, and rejects stale edits. Personal data is not included in group sync. Access can be revoked from Group info. |
+| Protect / storage and transport | Production HTTPS required for explicitly configured server origins. API secrets kept server-only, no API caching; security headers and no-referrer. Encrypted backup uses Web Crypto AES-256-GCM with fresh IV/salt and 600k PBKDF2; password is not exported. Plain JSON, local auto backup, at-rest app storage and receipt archives remain unencrypted at the application level; device encryption is still essential. |
+| Detect | Local activity log, group mutation history, duplicate transaction and scan warnings, status and retry on sync, best-effort server per-instance rate limiting. |
+| Respond / Recover | Revocation, manual restore of verified shared groups, encrypted personal-data export/import, existing backup and Undo workflows. |
+
+## Required before public or financial-production deployment
+- Perform risk assessment, data classification, access reviews, secure SDLC, threat modeling, privacy notice/consent and retention/deletion policy, security training, vendor contracts and recovery exercises.
+- SMS OTP is a restricted authenticator in NIST guidance, not phishing-resistant MFA, and not sufficient for an AAL2 claim by itself. Enforce phishing-resistant MFA/passkeys where the service needs stronger assurance; the app does not currently implement passkeys or require a second factor. Review account recovery, SIM swap risk, provider linking and verified identity lifecycle.
+- Local password and biometric access protects the app interface, not the raw localStorage/IndexedDB files. Move sensitive records and credentials to appropriately encrypted storage / OS keystore, enforce device locks, implement application-level encrypted receipt/auto-backup storage, and test XSS, native bridge and biometric threat models.
+- Use durable shared rate limits, monitoring and alerts, centralized auditable logs, secret rotation, least-privilege Redis network/access policies, data-at-rest encryption and backup/restore validation. Current rate limiting is per-function memory only; the group log is bounded, not a tamper-evident compliance audit. Server session expiration/revocation should be integrated with enterprise account lifecycle. Test and refine CSP, CORS and hosting headers for the real Firebase domains and mobile bridge.
+- Verify dependencies, supply-chain integrity, SAST/DAST, penetration testing, privacy & regulatory requirements, signed production Android release, and device compatibility. Run security tests after any change; use an independent security review. Firebase/Redis setup and live OTP, provider, AI and speech testing require a deployment and device credentials not included here.
+- Do not use test phone numbers, debug signing keys or service credentials for production. Do not claim ISO certification, NIST compliance or a specific assurance level based on this release alone.
+
+References: https://www.iso.org/standard/27001 ; https://www.nist.gov/cyberframework ; https://pages.nist.gov/800-63-4/sp800-63b.html ; https://firebase.google.com/docs/auth/admin/verify-id-tokens

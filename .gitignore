@@ -1,0 +1,15 @@
+node_modules
+dist
+.vercel
+.env
+.env.*
+*.log
+.DS_Store
+public/ocr
+android
+!.env.example
+.tmp-*
+
+# Private signing material
+*.keystore
+*.jks

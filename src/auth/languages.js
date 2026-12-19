@@ -1,0 +1,6 @@
+export const VOICE_LANGS=[
+["en-IN","English (India)"],["as-IN","Assamese · অসমীয়া"],["bn-IN","Bengali · বাংলা"],["brx-IN","Bodo · बर’"],["doi-IN","Dogri · डोगरी"],["gu-IN","Gujarati · ગુજરાતી"],["hi-IN","Hindi · हिन्दी"],["kn-IN","Kannada · ಕನ್ನಡ"],["ks-IN","Kashmiri · کٲشُر"],["kok-IN","Konkani · कोंकणी"],["mai-IN","Maithili · मैथिली"],["ml-IN","Malayalam · മലയാളം"],["mni-IN","Manipuri · মৈতৈলোন্"],["mr-IN","Marathi · मराठी"],["ne-IN","Nepali · नेपाली"],["or-IN","Odia · ଓଡ଼ିଆ"],["pa-IN","Punjabi · ਪੰਜਾਬੀ"],["sa-IN","Sanskrit · संस्कृतम्"],["sat-IN","Santali · ᱥᱟᱱᱛᱟᱲᱤ"],["sd-IN","Sindhi · سنڌي"],["ta-IN","Tamil · தமிழ்"],["te-IN","Telugu · తెలుగు"],["ur-IN","Urdu · اردو"]];
+const KEY="spendsense:voice-language";
+export const voiceLanguage=()=>{try{return VOICE_LANGS.find(([k])=>k===localStorage.getItem(KEY))?.[0]||"en-IN";}catch{return "en-IN";}};
+export const setVoiceLanguage=v=>{if(VOICE_LANGS.some(([k])=>k===v))localStorage.setItem(KEY,v);};
+export function normalizeDigits(v){return [...String(v)].map(c=>{const n=c.codePointAt(0);for(const base of [0x660,0x6f0,0x966,0x9e6,0xa66,0xae6,0xb66,0xbe6,0xc66,0xce6,0xd66,0x1c50])if(n>=base&&n<base+10)return String(n-base);return c;}).join("");}

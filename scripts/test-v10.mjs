@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import {handleGroup} from "../api/_lib/groupSync.js";
+import {duplicateSets,removeReviewed} from "../src/advisor/duplicates.js";
+import {VOICE_LANGS,normalizeDigits} from "../src/auth/languages.js";
+import {encryptBackup,decryptBackup} from "../src/auth/encryptedBackup.js";
+import {hashPassword,newSalt,passwordIssue} from "../src/auth/crypto.js";
+const storeMap=new Map(),store={get:async k=>storeMap.get(k)??null,cas:async(k,b,a)=>{if((storeMap.get(k)??null)!==b)return false;storeMap.set(k,a);return true;}};
+const id="a".repeat(32), token="b".repeat(64),friendToken="c".repeat(64),owner={uid:"one"},friend={uid:"two"},intruder={uid:"three"};
+const group={name:"Trip",members:["A","B"],items:[],log:[],phones:{},upi:{},locked:false};
+const req=(identity,b)=>handleGroup(store,{id,...b},identity);
+let a=await req(owner,{type:"create",token,group,me:"A"});
+assert.equal(a.me,"A");
+await assert.rejects(req(intruder,{type:"read",token}),{status:403});
+let invite=await req(owner,{type:"invite",member:"B"});
+const b=await req(friend,{type:"join",token:friendToken,invite:invite.invite.split(".")[1]});
+assert.deepEqual(b.joined,["A","B"]);
+assert.equal((await req(friend,{type:"read"})).me,"B"); // same verified account on a second device
+await assert.rejects(req(friend,{type:"mutate",revision:b.revision,action:{type:"lock",value:true}}),{status:403});
+await req(owner,{type:"revoke",member:"B"});
+await assert.rejects(req(friend,{type:"read"}),{status:403});
+await assert.rejects(req(friend,{type:"read",token:friendToken}),{status:403});
+const row={date:"2026-12-19",amount:120,type:"expense",category:"Food",method:"UPI",note:"Coffee"};
+const records=[{...row,id:"1"},{...row,id:"2"},{...row,id:"3",receiptId:"receipt"},{...row,id:"4",date:"2026-12-20"}];
+assert.equal(duplicateSets(records).length,1);
+assert.deepEqual(removeReviewed(records,[records[1],records[2]]).removed.map(x=>x.id),["2"]);
+assert.equal(removeReviewed(records,records.slice(0,3)).kept.length,2); // protected record plus another date
+assert.equal(removeReviewed([{...records[1],amount:125},records[0]],[records[1]]).removed.length,0);
+assert.equal(VOICE_LANGS.length,23);assert.equal(normalizeDigits("₹१२३ + ௪ + ౫"),"₹123 + 4 + 5");
+assert(passwordIssue("short"));assert(!passwordIssue("a long safe phrase 23"));
+const salt=newSalt(), old=await hashPassword("secret",salt);assert.notEqual(old,await hashPassword("secret",salt,600000));
+const phrase="unique passphrase for backup",payload={tx:records};
+const box=await encryptBackup(payload,phrase);assert(!JSON.stringify(box).includes("Coffee"));
+assert.deepEqual(await decryptBackup(box,phrase),payload);
+await assert.rejects(decryptBackup(box,"wrong passphrase"));
+await assert.rejects(decryptBackup({...box,ciphertext:(box.ciphertext[0]==="A"?"B":"A")+box.ciphertext.slice(1)},phrase));
+console.log("v10 tests passed: verified group identity, recovery and revocation, duplicate safeguards, Indian numerals, password hashing and encrypted backup.");
