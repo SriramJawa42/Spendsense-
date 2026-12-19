@@ -1,0 +1,94 @@
+name: Stage SpendSense on Vercel
+
+# Deliberately manual. No push or pull-request trigger, and no automatic promotion.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spendsense-vercel-production-stage
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_CLI_VERSION: '69.0.0'
+      VERCEL_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '22'
+
+      - name: Check required deployment identifiers
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERCEL_PROJECT_ID" =~ ^prj_[[:alnum:]]+$ || ! "$VERCEL_ORG_ID" =~ ^team_[[:alnum:]]+$ ]]; then
+            echo "::error::Set VERCEL_PROJECT_ID and VERCEL_ORG_ID in the GitHub production environment."
+            exit 1
+          fi
+
+      - name: Install dependencies and run app tests
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run verify-frozen
+
+      - name: Install pinned Vercel CLI
+        run: npm install --global "vercel@${VERCEL_CLI_VERSION}"
+
+      - name: Pull original project's production configuration
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$VERCEL_TOKEN" ]]; then
+            echo "::error::Add the scoped VERCEL_TOKEN as a secret in the GitHub production environment."
+            exit 1
+          fi
+          vercel pull --yes --environment=production
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const p = JSON.parse(readFileSync(".vercel/project.json", "utf8"));
+            if (p.projectId !== process.env.VERCEL_PROJECT_ID || p.orgId !== process.env.VERCEL_ORG_ID) {
+              console.error("Linked project does not match the selected identifiers. Stopping.");
+              process.exit(1);
+            }
+            console.log("Verified linked project and owner.");
+          '
+
+      - name: Build production output
+        run: vercel build --prod
+
+      - name: Stage deployment without moving production domains
+        id: stage
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          deployment_url="$(vercel deploy --prebuilt --prod --skip-domain --yes)"
+          DEPLOYMENT_URL="$deployment_url" node --input-type=module -e '
+            const u = new URL(process.env.DEPLOYMENT_URL);
+            if (u.protocol !== "https:" || u.origin !== process.env.DEPLOYMENT_URL || !u.hostname.endsWith(".vercel.app")) {
+              console.error("Unexpected deployment URL; inspect the Vercel dashboard.");
+              process.exit(1);
+            }
+          '
+          printf 'url=%s\n' "$deployment_url" >> "$GITHUB_OUTPUT"
+          printf '### Staged deployment\n\n%s\n\nProduction domains are not switched. Verify login, API access, and a two-member Split group before promoting through Vercel.\n' "$deployment_url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove pulled environment files
+        if: always()
+        run: rm -rf .vercel
