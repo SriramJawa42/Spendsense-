@@ -5,8 +5,8 @@ export const cloudSession=()=>{try{const c=JSON.parse(sessionStorage.getItem(KEY
 export function rememberCloud(r){if(r.base!==undefined&&r.base!==serverUrl())throw new Error("Server changed during verification. Sign in again.");sessionStorage.setItem(KEY,JSON.stringify({session:r.session,expires:r.expires,base:serverUrl()}));}
 export async function authRequest(body,base=serverUrl()){
   if(isNative()&&!base)throw new Error("Enter your SpendSense server address first.");
-  const r=await fetch(base+"/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
-  const j=await r.json().catch(()=>null);if(!r.ok||!j?.ok)throw new Error(j?.error||"Verified sign-in is unavailable. Check your server.");return {...j,base};
+  let r;try{r=await fetch(base+"/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});}catch{throw new Error("Cannot reach SpendSense server. Check your internet and full HTTPS production URL. Open that address in Chrome first.");}
+  const j=await r.json().catch(()=>null);if(!j && [401,403].includes(r.status))throw new Error("Server access is restricted. Use the public production domain, not a protected preview.");if(!j)throw new Error("This address is not responding as a SpendSense API. Check the production deployment.");if(!r.ok||!j?.ok)throw new Error(j?.error||"Verified sign-in is unavailable. Check your server.");return {...j,base};
 }
 export function clearCloud(){const s=cloudSession();sessionStorage.removeItem(KEY);if(s)authRequest({type:"revoke",session:s.session},s.base).catch(()=>{});}
 export async function nativeSignIn(){

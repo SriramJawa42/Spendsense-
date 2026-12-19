@@ -11,7 +11,7 @@ import { downloadFile, line } from "../reports";
 import { downloadBlob, enhance, shrink, toDataUrl } from "../scan/image";
 import { parseReceipt } from "../scan/parse";
 import { LANGS, getScanLang, langName, ocrCode, setScanLang } from "../scan/langs";
-import { askScan, getConfig, saveConfig, serverPossible } from "../advisor/service";
+import { askScan, getConfig, saveConfig, scanServerPossible } from "../advisor/service";
 import { deleteReceipt, listReceipts, putReceipt } from "../scan/receiptStore";
 import { today, uid } from "../utils";
 
@@ -104,7 +104,7 @@ export default function Scan() {
         let aiNote = "";
         const cfg = getConfig();
         if (aiMode && cfg.scanAI) {
-          if (!serverPossible(cfg)) aiNote = "AI reading needs a server address (Advisor settings). This was read on your device.";
+          if (!scanServerPossible(cfg)) aiNote = "AI reading needs a server address (Advisor settings). This was read on your device.";
           else {
             patch(next.id, { stage: "Reading with AI…" });
             const dataUrl = await toDataUrl(await shrink(color, 1600, 0.8));
@@ -256,10 +256,10 @@ export default function Scan() {
         {pro&&<div className="mb-3 rounded-xl border border-accent/40 bg-accent/10 p-3 text-sm"><b>Pro scan</b><p className="text-dim text-xs mt-1">Higher-resolution input, dual-pass contrast reading in local mode, duplicate checks and individual review before saving.</p></div>}
         <div className="mt-3 rounded-2xl border border-line p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><div className="text-sm font-semibold">Reading method</div><div className="text-xs text-dim">{aiMode ? "AI attempts to extract handwriting and multilingual receipts. Verify all results. The image is sent to your SpendSense server and Anthropic." : "Images are read on your device and are never sent to a server."}</div></div>
+            <div><div className="text-sm font-semibold">Reading method</div><div className="text-xs text-dim">{aiMode ? "AI attempts to extract handwriting and multilingual receipts. Verify all results. The image is sent to your SpendSense server and Anthropic." : "Free on-device OCR. Images are not sent to the cloud."}</div></div>
             <div className="flex rounded-xl border border-line bg-panel2 p-1">
-              <button className={`pill ${!aiMode ? "pill-on" : ""}`} onClick={() => { setAiMode(false); saveConfig({ ...getConfig(), scanAI: false }); }}>On this device</button>
-              <button className={`pill ${aiMode ? "pill-on" : ""}`} onClick={() => { setAiMode(true); saveConfig({ ...getConfig(), scanAI: true }); }}>AI reading</button>
+              <button className={`pill ${!aiMode ? "pill-on" : ""}`} onClick={() => { setAiMode(false); saveConfig({ ...getConfig(), scanAI: false, scanOptInV11: true }); }}>On this device</button>
+              <button className={`pill ${aiMode ? "pill-on" : ""}`} onClick={() => { if (!aiMode && !window.confirm("AI reading sends receipt images to your configured provider and may incur charges. Continue?")) return; setAiMode(true); saveConfig({ ...getConfig(), scanAI: true, scanOptInV11: true }); }}>AI reading (optional)</button>
             </div>
           </div>
         </div>

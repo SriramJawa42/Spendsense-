@@ -41,9 +41,9 @@ Guardrails now allow applicable mathematics, finance and app topics. Short ambig
 ## Optional cloud AI setup
 
 1. Create an API key in the Claude Platform console.
-2. In your Vercel project add ANTHROPIC_API_KEY and optionally ADVISOR_ACCESS_CODE (recommended). Keep the key server-side. ADVISOR_MODEL defaults to claude-sonnet-5-5 for richer answers and GUARD_MODEL defaults to claude-haiku-5-5 for classification. Both are configurable; existing environment overrides are respected. A more capable model can increase usage cost. SCAN_MODEL and receipt reading are unchanged.
+2. In your Vercel project add ANTHROPIC_API_KEY and optionally ADVISOR_ACCESS_CODE (recommended). Keep the key server-side. Enable ENABLE_CLOUD_AI=1 only if you accept API costs. ADVISOR_MODEL defaults to claude-haiku-5-5 in v11; Sonnet is an optional model override and GUARD_MODEL defaults to claude-haiku-5-5 for classification. Both are configurable; existing environment overrides are respected. A more capable model can increase usage cost. SCAN_MODEL and receipt reading are unchanged.
 3. Redeploy this source, including the api directory.
-4. In the Android app open SpendSense AI → gear icon (admin account), provide your HTTPS Vercel URL and access code, then Test connection. When the URL is empty, the Android app can use the existing shared Split server URL. The hosted website uses its own domain.
+4. In the Android app open SpendSense AI → gear icon (admin account), enable optional cloud AI, provide your HTTPS Vercel URL and access code, then Test connection. When the URL is empty, the Android app can use the existing shared Split server URL. The hosted website uses its own domain.
 5. Rebuild the APK with the existing signing key and application ID, and install over the current version.
 
 Model reference: https://platform.claude.com/docs/en/about-claude/models/model-ids-and-versions

@@ -5,6 +5,8 @@ export const digest = x => createHash("sha256").update(x).digest("hex");
 export const random = () => randomBytes(32).toString("hex");
 export const validSecret = x => typeof x === "string" && /^[a-f0-9]{64}$/.test(x);
 export const authEnabled = () => !!process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+export const phoneAuthEnabled = () => process.env.VITE_ENABLE_PHONE_AUTH === "1";
+export const storageConfigured = () => !!((process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL) && (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN));
 export const required = () => process.env.REQUIRE_CLOUD_AUTH === "1" || authEnabled();
 export async function redis(args) {
   const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
@@ -19,7 +21,7 @@ export async function identity(token) {
   const app = getApps().find(a=>a.name==="spendsense-auth") || initializeApp({credential:cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON))},"spendsense-auth");
   const v = await getAuth(app).verifyIdToken(token, true);
   const provider = v.firebase?.sign_in_provider;
-  if (Date.now()/1000-v.auth_time > 600 || !((provider==="google.com" && v.email_verified && v.email) || (provider==="phone" && v.phone_number))) throw new Error("Recent verified sign-in required");
+  if (Date.now()/1000-v.auth_time > 600 || !((provider==="google.com" && v.email_verified && v.email) || (provider==="phone" && phoneAuthEnabled() && v.phone_number))) throw new Error("Recent verified sign-in required");
   return {uid:v.uid, project:v.aud, name:(v.name || "SpendSense member").slice(0,80), email:v.email_verified?v.email||"":"", phone:v.phone_number||"", provider};
 }
 const sessionKey = token => "spendsense:auth:session:"+digest(token);

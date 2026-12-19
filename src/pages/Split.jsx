@@ -187,7 +187,7 @@ export default function Split() {
         <div className="mb-3 grid grid-cols-2 gap-2"><button onClick={()=>setTab("Settle up")} className="rounded-xl border border-line bg-panel p-3 text-left"><span className="block text-xs text-dim">Your balance</span><b className={net[by]>0.009?"text-ok":net[by]<-0.009?"text-danger":"text-main"}>{net[by]>0.009?"Get back "+fmt(net[by]):net[by]<-0.009?"Owe "+fmt(-net[by]):"Settled"}</b></button><button onClick={()=>setTab("Settle up")} className="rounded-xl border border-line bg-panel p-3 text-left"><span className="block text-xs text-dim">Group status</span><b className={plan.length?"text-warn":"text-ok"}>{plan.length?plan.length+" pending payments":"Settled up"}</b></button></div>
         {err && <p role="alert" className="mb-3 text-sm text-danger">{err}</p>}
         {g.cloud && <div className="mb-3 flex flex-wrap items-center justify-between gap-1 rounded-xl border border-line p-2 text-xs">
-          <span className={status[g.id] ? "text-warn" : "text-ok"}>{status[g.id] ? "Sync paused · " + status[g.id] : status[g.id] === "" ? "● Shared group · Live sync" : "Shared group · Checking connection…"}</span>
+          <span className={status[g.id] ? "text-warn" : "text-ok"}>{status[g.id] ? "Sync paused · " + status[g.id] : status[g.id] === "" ? "● Shared group · Auto-sync" : "Shared group · Checking connection…"}</span>
           <button className="ghost" disabled={busy} onClick={async () => { try { await refreshGroup(user.id,g,update); setStatus(v => ({...v,[g.id]:""})); } catch(e) {setStatus(v=>({...v,[g.id]:e.message}));} }}>Refresh</button>
         </div>}
         {busy && <p role="status" className="text-xs text-dim">Saving to the group…</p>}

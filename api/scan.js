@@ -23,14 +23,14 @@ export default async function handler(req, res) {
   const body = readBody(req);
   const img = String(body.image || ""), m = img.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
   if (!m || img.length > 3300000) return send(res, 400, { ok: false, error: "bad_image" });
-  if (!process.env.ANTHROPIC_API_KEY) return send(res, 503, { ok: false, error: "not_configured" });
+  if (process.env.ENABLE_CLOUD_AI !== "1" || !process.env.ANTHROPIC_API_KEY) return send(res, 503, { ok: false, error: "not_configured" });
 
   const ctx = { expenseCats: cleanList(body.expenseCategories), incomeCats: cleanList(body.incomeCategories), methods: cleanList(body.methods) };
   const language = String(body.language || "English").replace(/[^A-Za-z ()]/g, "").slice(0, 30) || "English";
   const currency = /^[A-Z]{3}$/.test(body.currency) ? body.currency : "INR";
   try {
     const raw = await claude({
-      model: process.env.SCAN_MODEL || "claude-sonnet-5-5", system: SYSTEM, max_tokens: 1000,
+      model: process.env.SCAN_MODEL || "claude-haiku-5-5", system: SYSTEM, max_tokens: 1000,
       user: [
         { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } },
         { type: "text", text: `Language hint: ${language}\nExpense categories: ${ctx.expenseCats.join(", ")}\nIncome categories: ${ctx.incomeCats.join(", ")}\nPayment methods: ${ctx.methods.join(", ")}\nDefault currency: ${currency}\nToday: ${new Date().toISOString().slice(0, 10)}` },

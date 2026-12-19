@@ -9,12 +9,12 @@ const GUIDE = [
   ["Accounts & transfers", ["Add your cash, bank, card and wallet accounts with an opening balance.", "Use Transfer to move money between accounts. Transfers are not counted as spending."]],
   ["Scheduled", ["Schedules are added automatically when they become due and grouped as Today, Tomorrow, This week and Later.", "Pause, edit or delete a schedule from the Scheduled page."]],
   ["Insights", ["Switch between Month, Year and Custom Range.", "Tap a slice of the chart to see its transactions, or a day on the calendar."]],
-  ["Advisor", ["Tap the Advisor button for ideas to improve your finances. It only answers money questions.", "The quick buttons (daily average, month-end prediction, overspending level, saving target) answer instantly on your device."]],
+  ["Advisor", ["Tap the Advisor button for ideas to improve your finances. It supports finance, maths, records and SpendSense tools. Cloud AI is optional and may cost money.", "The quick buttons (daily average, month-end prediction, overspending level, saving target) answer instantly on your device."]],
   ["Backup & restore", ["Settings, Backup & Restore: export a backup file, import it later, or turn on Auto backup to keep a daily copy on this device."]],
 ];
 const FAQ = [
-  ["Can I use it without internet?", "Yes. Everything works offline. Scanning in English works offline too. Other scan languages, AI reading and the AI advisor need internet."],
-  ["Is my financial data safe? Where is it stored?", "Your records are stored only on this device, in the app's private storage. Nothing is uploaded unless you use AI reading or the AI advisor, and the advisor only receives totals if you allow it."],
+  ["Can I use it without internet?", "Personal records, calculators, local AI tools and bundled English OCR work offline. Verified login, shared groups and optional cloud AI need internet; other OCR languages may need a one-time download."],
+  ["Is my financial data safe? Where is it stored?", "Personal records stay on this device. Only groups you enable live sync for are shared with the SpendSense server. Optional cloud AI receives questions or receipt images only when enabled, and summary totals only if you allow them."],
   ["How do I back up my expenses?", "Settings, Backup & Restore, Export backup. Save the file somewhere safe. Auto backup also keeps a daily copy on the device."],
   ["How do I restore my data on a new phone?", "Install the app, sign in, then Settings, Backup & Restore, Import file and choose your backup."],
   ["Can I change the currency or language?", "Currency: Settings, Region. For scanning, choose the receipt's language on the Scan page. The app screens are in English."],

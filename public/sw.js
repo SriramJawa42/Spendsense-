@@ -1,5 +1,5 @@
 // Network-first with cache fallback, so the app opens offline after the first visit.
-const CACHE = "spendsense-v10";
+const CACHE = "spendsense-v11";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {

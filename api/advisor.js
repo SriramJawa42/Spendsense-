@@ -21,9 +21,9 @@ export default async function handler(req, res) {
   const g = checkInput(body.question);
   if (!g.ok) return send(res, 200, { ok: false, blocked: true, category: g.category, message: g.message });
   if (g.intent === "greeting") return send(res, 200, { ok: true, source: "ai", reply: "Hi! Ask me about math, finance, calculations or any SpendSense feature." });
-  if (!process.env.ANTHROPIC_API_KEY) return send(res, 503, { ok: false, error: "not_configured" });
+  if (process.env.ENABLE_CLOUD_AI !== "1" || !process.env.ANTHROPIC_API_KEY) return send(res, 503, { ok: false, error: "not_configured" });
 
-  const model = process.env.ADVISOR_MODEL || "claude-sonnet-5-5";
+  const model = process.env.ADVISOR_MODEL || "claude-haiku-5-5";
   const guardModel = process.env.GUARD_MODEL || "claude-haiku-5-5";
   const prev = checkInput(body.previousQuestion || "");
   const previous = prev.ok && prev.intent !== "greeting" ? `<previous_question>\n${prev.text}\n</previous_question>\n` : "";

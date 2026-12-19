@@ -1,7 +1,9 @@
-# SpendSense v10 — verified sign-in and shared groups
+# SpendSense — verified sign-in and shared groups
+
+**v11:** Follow [FREE_SETUP.md](FREE_SETUP.md) first. Leave Firebase Phone disabled and VITE_ENABLE_PHONE_AUTH=0 for the free-first configuration. Cloud AI now also requires ENABLE_CLOUD_AI=1.
 
 ## Before deploying
-1. Create a Firebase project you control. Register a Web app and enable Authentication → Google and Phone providers. Add your deployed HTTPS domain to Authorized domains, configure SMS region policy (India if appropriate), billing/quota and reCAPTCHA requirements. Read the linked Firebase documentation below.
+1. Create a Firebase project you control. Register a Web app and enable Authentication → Google provider (Phone is optional; leave off for free-first). Add your deployed HTTPS domain to Authorized domains, configure SMS region policy (India if appropriate), billing/quota and reCAPTCHA requirements. Read the linked Firebase documentation below.
 2. Add the four public Web App values from Firebase to Vercel environment variables: VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_APP_ID. Redeploy the frontend after changing VITE_ variables.
 3. In the same Firebase project, provision a service account with minimal permissions needed for Firebase Authentication token validation/revocation checks. Set its whole JSON as FIREBASE_SERVICE_ACCOUNT_JSON in the **server** environment. Never prefix this with VITE_, commit it, or ship it in the APK. Restrict access and rotate compromised keys. Prefer managed identity/workload credentials if your hosting supports them.
 4. Configure a private Redis instance and UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN (as in SHARED_GROUPS.md). Configure REQUIRE_CLOUD_AUTH=1; when Firebase Admin is configured the server enforces verified sessions even if this flag was omitted. To enable cloud AI, set ANTHROPIC_API_KEY, a supported ADVISOR_MODEL / GUARD_MODEL / SCAN_MODEL, and optionally ADVISOR_ACCESS_CODE. Cloud AI and scans require verified sessions when cloud auth is enforced.

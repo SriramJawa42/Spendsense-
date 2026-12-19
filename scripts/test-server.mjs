@@ -2,6 +2,7 @@ import advisor from "../api/advisor.js";
 import scan from "../api/scan.js";
 
 process.env.ANTHROPIC_API_KEY = "test-key";
+process.env.ENABLE_CLOUD_AI = "1";
 process.env.ADVISOR_ACCESS_CODE = "open-sesame";
 let calls = [], mode = "ok";
 globalThis.fetch = async (url, opts) => {
@@ -58,6 +59,10 @@ mode = "ok"; r = await run(scan, { ...ctx, image: "data:text/html;base64,AAAA" }
 r = await run(scan, { ...ctx, image: "data:image/jpeg;base64," + "A".repeat(3400000) }); t("oversized image rejected", r.code === 400);
 r = await run(scan, ctx, {}); t("scan needs access code", r.code === 401);
 for (let i = 0; i < 5; i++) last = await run(scan, ctx, undefined, "POST", "8.8.8.8"); t("scan rate limited", last.code === 429);
+process.env.ENABLE_CLOUD_AI = "0"; calls = [];
+r = await run(scan, ctx); t("unconfigured paid scan blocked with key present", r.code === 503 && calls.length === 0);
+r = await run(advisor, { question: "How can I save money?" }); t("unconfigured paid advisor blocked with key present", r.code === 503 && calls.length === 0);
+process.env.ENABLE_CLOUD_AI = "1";
 delete process.env.ANTHROPIC_API_KEY; r = await run(scan, ctx); t("scan missing key reported", r.code === 503);
 r = await run(advisor, { question: "How can I save money?" }); t("advisor missing key reported", r.code === 503 && r.body.error === "not_configured");
 

@@ -3,10 +3,10 @@ import { isNative } from "../native";
 const CFG = "finexpenser:advisor-config";
 const BLOCKS = "finexpenser:advisor-blocks";
 const LOCK = "finexpenser:advisor-lock";
-export const defaultConfig = { enabled: true, url: "", code: "", share: false, scanAI: false };
+export const defaultConfig = { enabled: true, cloudAI: false, url: "", code: "", share: false, scanAI: false };
 
 export function getConfig() {
-  try { return { ...defaultConfig, ...JSON.parse(localStorage.getItem(CFG) || "{}") }; } catch { return { ...defaultConfig }; }
+  try { const saved = JSON.parse(localStorage.getItem(CFG) || "{}"); return { ...defaultConfig, ...saved, cloudAI: saved.cloudAI === true, scanAI: saved.scanOptInV11 === true && saved.scanAI === true }; } catch { return { ...defaultConfig }; }
 }
 export function saveConfig(c) { try { localStorage.setItem(CFG, JSON.stringify(c)); } catch { /* ignore */ } }
 
@@ -34,6 +34,7 @@ export function advisorBase(cfg) {
 }
 function authHeader(base){try{const v=JSON.parse(sessionStorage.getItem("spendsense:verified-session")||"null");return v?.expires>Date.now()&&v.base===base?{"x-spendsense-session":v.session}:{};}catch{return {};}}
 export async function askServer({ question, page, summary, previousQuestion, language }, cfg) {
+  if (!serverPossible(cfg)) return {ok:false,error:"cloud_disabled"};
   let base;try{base=advisorBase(cfg);}catch{return {ok:false,error:"invalid_server"};}
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 55000);
@@ -50,10 +51,13 @@ export async function askServer({ question, page, summary, previousQuestion, lan
 }
 
 // The app can call the server when it is hosted with the server (website) or when a server address is set (APK).
-export const serverPossible = (cfg) => {try{return cfg.enabled && (!!advisorBase(cfg) || !isNative());}catch{return false;}};
+const serverReachable = cfg => {try{return cfg.enabled && (!!advisorBase(cfg) || !isNative());}catch{return false;}};
+export const serverPossible = cfg => cfg.cloudAI === true && serverReachable(cfg);
+export const scanServerPossible = cfg => cfg.scanAI === true && serverReachable(cfg);
 
 // Sends one receipt photo to the server's AI reader (only when the person has switched AI reading on).
 export async function askScan(payload, cfg) {
+  if (!scanServerPossible(cfg)) return {ok:false,error:"cloud_disabled"};
   let base;try{base=advisorBase(cfg);}catch{return {ok:false,error:"invalid_server"};}
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 45000);

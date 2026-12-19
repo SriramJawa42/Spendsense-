@@ -18,7 +18,7 @@ Official setup documentation: https://upstash.com/docs/redis/quickstarts/vite
 2. Open **Group info → Enable live sync**. Choose your existing member label and confirm. This publishes the selected group only.
 3. In **Invite to SpendSense**, select a member, generate a code, then copy it or share it directly via WhatsApp.
 4. Each friend opens **Split → Join group**, enters the same server address, and pastes their own code. An invitation expires in seven days or when used. Only the creator can issue invitations. A new join for an existing member replaces their previous phone's credential.
-5. Add, edit or delete a shared expense, record a payment, change a member or group settings. All joined phones automatically refresh their group roughly every five seconds while Split is open, every thirty seconds on other app pages, and when they return to the foreground. Refresh is also available manually.
+5. Add, edit or delete a shared expense, record a payment, change a member or group settings. All joined phones automatically refresh their group roughly every 15 seconds while Split is open, every 60 seconds on other app pages (longer during errors), and when they return to the foreground. Refresh is also available manually.
 
 ## Connectivity and privacy
 

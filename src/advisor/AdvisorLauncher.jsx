@@ -192,9 +192,10 @@ export default function AdvisorLauncher({ page, hideLauncher=false }) {
 
   const update = (patch) => { const n = { ...cfg, ...patch }; setCfg(n); saveConfig(n); };
   const runTest = async () => {
+    if (!cfg.cloudAI) return setTest("Enable optional cloud AI first.");
     setTest("Testing…");
     const r = await askServer({ question: "How can I save more money each month?", page: "settings", summary: null }, cfg);
-    setTest(r.ok ? "Connected. The AI is answering." : r.error === "not_configured" ? "Server reached, but ANTHROPIC_API_KEY is not set on it." : r.error === "bad_code" ? "Server reached, but the access code is wrong." : r.blocked ? "Server reached (the test question was blocked unexpectedly)." : "Couldn't reach the server. Check the address.");
+    setTest(r.ok ? "Connected. The AI is answering." : r.error === "not_configured" ? "Server reached, but optional cloud AI is not enabled/configured (ENABLE_CLOUD_AI and API key)." : r.error === "bad_code" ? "Server reached, but the access code is wrong." : r.blocked ? "Server reached (the test question was blocked unexpectedly)." : "Couldn't reach the server. Check the address.");
   };
   const blocked7d = getAudit().filter((e) => e.action === "ai.blocked" && Date.now() - new Date(e.at) < 7 * 864e5).length;
 
@@ -214,7 +215,7 @@ export default function AdvisorLauncher({ page, hideLauncher=false }) {
         <section role="dialog" aria-label="Finance advisor" className="no-print pop fixed inset-x-2 bottom-2 top-16 z-50 flex flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl md:inset-auto md:bottom-6 md:right-6 md:h-[620px] md:w-[400px]">
           <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
             <div className="flex items-center gap-2"><Logo size={32} />
-              <div><div className="text-sm font-bold">SpendSense AI</div><div className="text-[11px] text-dim">{mode === "ai" ? "AI connected" : "Ask · Calculate · Speak"}</div></div></div>
+              <div><div className="text-sm font-bold">SpendSense AI</div><div className="text-[11px] text-dim">{mode === "ai" ? "AI connected" : "On-device · Ask · Calculate"}</div></div></div>
             <div className="flex items-center gap-1">
               <button className={`rounded-lg p-2 hover:bg-panel2 ${speakOn ? "text-accent" : "text-dim"}`} aria-label={speakOn ? "Turn off spoken answers" : "Turn on spoken answers"} aria-pressed={speakOn} onClick={toggleSpeak}>{speakOn ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>
               {msgs.length > 0 && view === "chat" && <button className="rounded-lg p-2 text-dim hover:bg-panel2" aria-label="Clear chat" onClick={clearChat} disabled={busy}><Trash2 size={16} /></button>}
@@ -226,14 +227,15 @@ export default function AdvisorLauncher({ page, hideLauncher=false }) {
           {view === "settings" ? (
             <div className="grid flex-1 content-start gap-3 overflow-y-auto p-4 text-sm">
               <label className="flex items-center gap-2"><input type="checkbox" checked={cfg.enabled} onChange={(e) => update({ enabled: e.target.checked })} /> Advisor enabled for everyone on this device</label>
+              <label className="flex items-start gap-2 rounded-xl border border-line p-3"><input type="checkbox" checked={cfg.cloudAI} onChange={(e) => { if (e.target.checked && !window.confirm("Cloud AI sends questions to your configured provider and may incur API charges. Enable it?")) return; update({ cloudAI: e.target.checked }); }} /><span><b>Optional cloud AI (may cost money)</b><br/><span className="text-xs text-dim">Off by default. Local calculations, record lookups and app guidance are free.</span></span></label>
               <label className="lbl">Server address (optional if shared server is configured)<input placeholder="https://your-app.vercel.app" value={cfg.url} onChange={(e) => update({ url: e.target.value })} /></label>
               <label className="lbl">Access code (if set on the server)<input type="password" autoComplete="off" value={cfg.code} onChange={(e) => update({ code: e.target.value })} /></label>
-              <div className="flex items-center gap-2"><button className="ghost" onClick={runTest}>Test connection</button><span className="text-xs text-dim">{test}</span></div>
+              <div className="flex items-center gap-2"><button className="ghost" disabled={!cfg.cloudAI} onClick={runTest}>Test connection</button><span className="text-xs text-dim">{test}</span></div>
               <p className="rounded-xl bg-panel2 p-3 text-xs text-dim">The AI key is stored only on the server, never in this app. Without a server the local calculator, app guide, record queries and confirmed drafts still work. Cloud AI uses the configured address or the shared server address on Android. Blocked requests in the last 7 days on this device: <b className="text-main">{blocked7d}</b>. See the Activity log for details.</p>
             </div>
           ) : (
             <>
-              <div className="flex items-start gap-2 border-b border-line bg-panel2/50 px-4 py-2 text-xs text-dim"><ShieldCheck size={14} className="mt-0.5 shrink-0 text-accent" /> Ask about maths, finance or any SpendSense tool. Local calculations and record lookups stay on-device. Cloud AI receives the typed question when connected. Changes require confirmation.</div>
+              <div className="flex items-start gap-2 border-b border-line bg-panel2/50 px-4 py-2 text-xs text-dim"><ShieldCheck size={14} className="mt-0.5 shrink-0 text-accent" /> Ask about maths, finance or any SpendSense tool. Local calculations and record lookups stay on-device. Cloud AI is optional and may incur usage charges when enabled. Changes require confirmation.</div>
               <div className="px-4 py-2 border-b border-line"><label className="flex items-center gap-2 text-xs text-dim">Voice language<select className="!py-1 !text-xs" value={language} onChange={e=>{setLanguage(e.target.value);setVoiceLanguage(e.target.value);}}>{VOICE_LANGS.map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>
               <div className="flex-1 space-y-3 overflow-y-auto p-4">
                 {msgs.length === 0 && (
@@ -264,7 +266,7 @@ export default function AdvisorLauncher({ page, hideLauncher=false }) {
               <div className="flex gap-1.5 overflow-x-auto px-4 pb-2">
                 {chips.map((c) => <button key={c} onClick={() => ask(c)} disabled={busy} className="shrink-0 rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-dim hover:border-accent hover:text-main">{c}</button>)}
               </div>
-              <label className="flex items-center gap-2 px-4 pb-2 text-[11px] text-dim"><input type="checkbox" checked={cfg.share} onChange={(e) => update({ share: e.target.checked })} /> Include spending totals in cloud AI questions (optional)</label>
+              <label className="flex items-center gap-2 px-4 pb-2 text-[11px] text-dim"><input type="checkbox" checked={cfg.cloudAI && cfg.share} disabled={!cfg.cloudAI} onChange={(e) => update({ share: e.target.checked })} /> Include spending totals in cloud AI questions (optional)</label>
               <form className="flex items-center gap-2 border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); ask(); }}>
                 <input ref={inputRef} value={text} maxLength={MAX_LEN} onChange={(e) => setText(e.target.value)} placeholder={listening ? "Listening…" : "Ask about money, maths or the app…"} aria-label="Your question" />
                 {canSpeak && <button type="button" onClick={listen} aria-label="Speak your question" className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${listening ? "animate-pulse bg-danger text-white" : "bg-panel2 text-accent"}`}><Mic size={18} /></button>}

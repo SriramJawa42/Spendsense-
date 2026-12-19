@@ -1,4 +1,4 @@
-# GitHub deployment note (v10)
+# GitHub deployment note (v11)
 The public repository excludes the private debug signing key. To install an update over an older APK signed with the original key, the repository owner must privately set the GitHub Actions secret `ANDROID_DEBUG_KEYSTORE_BASE64` to the base64 of that original debug keystore before rebuilding. Otherwise the action uses a temporary debug signing key, and the resulting APK is suitable for fresh test installations only. Debug APKs are not production releases. Configure the public Firebase and server variables in repository Actions variables to enable verified online features.
 
 # Get SpendSense as an Android app (APK)

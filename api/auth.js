@@ -1,4 +1,4 @@
-import {authEnabled,identity,createSession,readSession,revoke,start,complete,finish} from "./_lib/cloudAuth.js";
+import {authEnabled,storageConfigured,identity,createSession,readSession,revoke,start,complete,finish} from "./_lib/cloudAuth.js";
 import {limiter,clientIp} from "./_lib/common.js";
 const limited=limiter(30,300);
 export default async function auth(req,res) {
@@ -7,6 +7,7 @@ export default async function auth(req,res) {
   if(req.method==="OPTIONS"){res.statusCode=204;return res.end();}
   if(req.method!=="POST")return send(405,{ok:false,error:"Method not allowed."});
   if(!authEnabled())return send(503,{ok:false,error:"Verified sign-in is not configured on this SpendSense server."});
+  if(!storageConfigured())return send(503,{ok:false,error:"Shared storage is not configured. Add the Upstash REST URL and token on your SpendSense server."});
   if(limited(clientIp(req)))return send(429,{ok:false,error:"Try again later."});
   try {
     const b=typeof req.body==="string"?JSON.parse(req.body):req.body;

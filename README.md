@@ -1,4 +1,6 @@
-# SpendSense v10.0 — upgrade
+# SpendSense v11.0 — Free-first upgrade
+
+**Start here: [FREE_SETUP.md](FREE_SETUP.md)** — local tools, Google login and low-usage shared groups without paid subscriptions. Read the migration and signing notes before installing.
 
 Start with [release notes](RELEASE-v10.md), [verified sign-in setup](AUTH_SETUP.md), and [security controls and release gates](SECURITY.md). Previous instructions below apply where compatible. New installations create their own first administrator; no default credential is seeded.
 
