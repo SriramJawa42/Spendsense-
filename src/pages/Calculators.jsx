@@ -15,7 +15,7 @@ function Num({ label, value, set, min = 0, step = "any", hint, range }) {
 }
 const Stat = ({ label, value, tone }) => <div className="rounded-2xl bg-panel2 p-3"><div className="text-xs text-dim">{label}</div><div className={`text-xl font-extrabold ${tone || ""}`}>{value}</div></div>;
 const Head = ({ eyebrow, title, sub }) => <div className="mb-4"><div className="eyebrow">{eyebrow}</div><h2 className="text-2xl font-extrabold">{title}</h2>{sub && <p className="text-sm text-dim">{sub}</p>}</div>;
-const num = (v) => Number(v) || 0;
+const num = (v) => Math.max(0, Number(v) || 0);
 
 function GrowthChart({ rows, fmt }) {
   const max = Math.max(1, ...rows.map((r) => r.bal));
@@ -47,10 +47,11 @@ export function TaxGst() {
   const [other, setOther] = useState(0);
   const ded = Math.min(num(c80), 150000) + num(d80) + num(hra) + Math.min(num(hl), 200000) + num(other);
   const nw = newRegime(num(gross), salaried), od = oldRegime(num(gross), ded, salaried);
-  const better = nw.total <= od.total ? "New regime" : "Old regime";
+  const better = nw.total === od.total ? "" : nw.total < od.total ? "New regime" : "Old regime";
 
   const [amt, setAmt] = useState(1000);
   const [rate, setRate] = useState(18);
+  const [custom,setCustom] = useState(false);
   const [mode, setMode] = useState("add");
   const r = num(rate) / 100;
   const base = mode === "add" ? num(amt) : num(amt) / (1 + r);
@@ -81,8 +82,8 @@ export function TaxGst() {
       <Head eyebrow="GST" title="GST calculator" sub="Common slabs after the 2025 GST rationalisation: 5%, 18% and 40% (plus 0% and special rates)." />
       <section className="card grid gap-3 sm:grid-cols-3">
         <Num label="Amount" value={amt} set={setAmt} />
-        <label className="lbl">GST rate<select value={[0, 5, 18, 40].includes(num(rate)) ? rate : "custom"} onChange={(e) => e.target.value !== "custom" && setRate(Number(e.target.value))}>{[0, 5, 18, 40].map((x) => <option key={x} value={x}>{x}%</option>)}<option value="custom">Custom</option></select></label>
-        <Num label="Rate % (custom)" value={rate} set={setRate} />
+        <label className="lbl">GST rate<select value={custom?"custom":rate} onChange={e=>{setCustom(e.target.value==="custom");setRate(e.target.value==="custom"?"":Number(e.target.value))}}>{[0, 5, 18, 40].map((x) => <option key={x} value={x}>{x}%</option>)}<option value="custom">Custom</option></select></label>
+        {custom && <Num label="Rate % (custom)" value={rate} set={setRate} />}
         <label className="lbl sm:col-span-3">Mode<select value={mode} onChange={(e) => setMode(e.target.value)}><option value="add">Add GST to amount (exclusive)</option><option value="remove">Remove GST from amount (inclusive)</option></select></label>
         <Stat label="Base amount" value={fmt(base)} /><Stat label={`GST (CGST ${fmt(gst / 2)} + SGST ${fmt(gst / 2)})`} value={fmt(gst)} /><Stat label="Total" value={fmt(base + gst)} tone="text-accent" />
       </section>
@@ -98,11 +99,13 @@ export function Sip() {
   const [rate, setRate] = useState(12);
   const [years, setYears] = useState(10);
   const [step, setStep] = useState(0);
+  const valid=amount>0 && rate!=="" && rate>=0 && rate<=100 && years>=1 && years<=100 && Number.isInteger(+years) && (type==="lump" || (step>=0 && step<=100));
   const res = useMemo(() => {
+    if(!valid)return {rows:[],inv:0,bal:0};
     const i = num(rate) / 1200, rows = [];
     let bal = 0, inv = 0, m = num(amount);
-    if (type === "lump") { for (let y = 1; y <= num(years); y++) rows.push({ y, inv: num(amount), bal: num(amount) * Math.pow(1 + num(rate) / 100, y) }); return { rows, inv: num(amount), bal: rows.length ? rows[rows.length - 1].bal : num(amount) }; }
-    for (let y = 1; y <= num(years); y++) { for (let k = 0; k < 12; k++) { bal = (bal + m) * (1 + i); inv += m; } rows.push({ y, inv, bal }); m *= 1 + num(step) / 100; }
+    if (type === "lump") { for (let y = 1; y <= Math.min(100,num(years)); y++) rows.push({ y, inv: num(amount), bal: num(amount) * Math.pow(1 + num(rate) / 100, y) }); return { rows, inv: num(amount), bal: rows.length ? rows[rows.length - 1].bal : num(amount) }; }
+    for (let y = 1; y <= Math.min(100,num(years)); y++) { for (let k = 0; k < 12; k++) { bal = (bal + m) * (1 + i); inv += m; } rows.push({ y, inv, bal }); m *= 1 + num(step) / 100; }
     return { rows, inv, bal };
   }, [type, amount, rate, years, step]);
   return (
@@ -115,53 +118,16 @@ export function Sip() {
         <Num label="Time (years)" value={years} set={setYears} range={[1, 40, 1]} min={1} step={1} />
         {type === "sip" && <Num label="Yearly step-up (%)" value={step} set={setStep} range={[0, 20, 1]} hint="Increase the SIP by this much each year." />}
       </section>
-      <section className="card">
+      {!valid?<p className="card text-warn" role="alert">Use a positive amount, 1–100 whole years and rates from 0 to 100%.</p>:<section className="card">
         <div className="mb-4 grid gap-3 sm:grid-cols-3"><Stat label="Invested" value={fmt(res.inv)} /><Stat label="Estimated returns" value={fmt(res.bal - res.inv)} tone="text-ok" /><Stat label="Total value" value={fmt(res.bal)} tone="text-accent" /></div>
         {res.rows.length > 0 && <GrowthChart rows={res.rows} fmt={fmt} />}
-      </section>
+      </section>}
     </div>
   );
 }
 
 /* ---------- Loan & EMI ---------- */
-function emiOf(P, r, n) { const i = r / 1200; return i === 0 ? P / n : (P * i * Math.pow(1 + i, n)) / (Math.pow(1 + i, n) - 1); }
-function schedule(P, r, n, extra) {
-  const i = r / 1200, e = emiOf(P, r, n);
-  let bal = P, m = 0, interest = 0; const years = {};
-  while (bal > 0.005 && m < 1200) {
-    m++;
-    const it = bal * i, pr = Math.min(bal, e - it + extra);
-    bal -= pr; interest += it;
-    const y = Math.ceil(m / 12); years[y] ||= { y, principal: 0, interest: 0, bal: 0 };
-    years[y].principal += pr; years[y].interest += it; years[y].bal = Math.max(0, bal);
-  }
-  return { e, months: m, interest, rows: Object.values(years) };
-}
-
-export function Loan() {
-  const { fmt } = useData();
-  const [P, setP] = useState(2500000);
-  const [rate, setRate] = useState(8.5);
-  const [yrs, setYrs] = useState(20);
-  const [extra, setExtra] = useState(0);
-  const n = Math.max(1, Math.round(num(yrs) * 12));
-  const base = schedule(num(P), num(rate), n, 0), plan = schedule(num(P), num(rate), n, num(extra));
-  return (
-    <div className="mx-auto max-w-3xl">
-      <Head eyebrow="Loans" title="Loan & EMI" sub="Home, car and personal loan amortization with optional extra monthly payment." />
-      <section className="card grid gap-3 sm:grid-cols-2">
-        <Num label="Loan amount" value={P} set={setP} range={[100000, 20000000, 50000]} /><Num label="Interest rate (% per year)" value={rate} set={setRate} range={[1, 20, 0.1]} />
-        <Num label="Tenure (years)" value={yrs} set={setYrs} range={[1, 30, 1]} min={1} step="any" /><Num label="Extra payment per month" value={extra} set={setExtra} range={[0, 50000, 500]} hint="See how much interest and time you save." />
-      </section>
-      <section className="card">
-        <div className="mb-4 grid gap-3 sm:grid-cols-3"><Stat label="Monthly EMI" value={fmt(base.e)} tone="text-accent" /><Stat label="Total interest" value={fmt(plan.interest)} /><Stat label="Total payable" value={fmt(num(P) + plan.interest)} /></div>
-        {num(extra) > 0 && <p className="mb-3 rounded-xl bg-ok/10 p-3 text-sm text-ok">Paying {fmt(extra)} extra each month clears the loan in {Math.floor(plan.months / 12)}y {plan.months % 12}m instead of {Math.floor(base.months / 12)}y {base.months % 12}m and saves {fmt(base.interest - plan.interest)} in interest.</p>}
-        <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-dim"><tr><th className="py-1">Year</th><th>Principal paid</th><th>Interest paid</th><th>Balance</th></tr></thead>
-          <tbody>{plan.rows.map((r) => <tr key={r.y} className="border-t border-line"><td className="py-1.5">{r.y}</td><td>{fmt(r.principal)}</td><td>{fmt(r.interest)}</td><td>{fmt(r.bal)}</td></tr>)}</tbody></table></div>
-      </section>
-    </div>
-  );
-}
+export {default as Loan} from "./LoanPlanner";
 
 /* ---------- Savings: FD & RD ---------- */
 export function Savings() {
@@ -173,8 +139,9 @@ export function Savings() {
   const [freq, setFreq] = useState(4);
   const [dep, setDep] = useState(5000);
   const [months, setMonths] = useState(60);
+  const valid=rate!==""&&rate>=0&&rate<=100&&(tab==="fd"?P>0&&years>0&&years<=100:dep>0&&Number.isInteger(+months)&&months>=1&&months<=1200);
   const fd = num(P) * Math.pow(1 + num(rate) / 100 / freq, freq * num(years));
-  let rd = 0; for (let k = 1; k <= num(months); k++) rd += num(dep) * Math.pow(1 + num(rate) / 400, (4 * (num(months) - k + 1)) / 12);
+  let rd = 0; for (let k = 1; k <= Math.min(1200,num(months)); k++) rd += num(dep) * Math.pow(1 + num(rate) / 400, (4 * (num(months) - k + 1)) / 12);
   const invested = tab === "fd" ? num(P) : num(dep) * num(months), maturity = tab === "fd" ? fd : rd;
   return (
     <div className="mx-auto max-w-3xl">
@@ -184,7 +151,7 @@ export function Savings() {
         {tab === "fd" ? (<><Num label="Deposit amount" value={P} set={setP} range={[10000, 5000000, 10000]} /><Num label="Interest rate (% per year)" value={rate} set={setRate} range={[1, 20, 0.1]} /><Num label="Tenure (years)" value={years} set={setYears} range={[1, 10, 1]} /><label className="lbl">Compounding<select value={freq} onChange={(e) => setFreq(Number(e.target.value))}><option value={4}>Quarterly</option><option value={12}>Monthly</option><option value={2}>Half-yearly</option><option value={1}>Yearly</option></select></label></>)
           : (<><Num label="Monthly deposit" value={dep} set={setDep} range={[500, 100000, 500]} /><Num label="Interest rate (% per year)" value={rate} set={setRate} range={[1, 20, 0.1]} /><Num label="Tenure (months)" value={months} set={setMonths} range={[6, 120, 6]} step={1} /></>)}
       </section>
-      <section className="card grid gap-3 sm:grid-cols-3"><Stat label="Total deposited" value={fmt(invested)} /><Stat label="Interest earned" value={fmt(maturity - invested)} tone="text-ok" /><Stat label="Maturity value" value={fmt(maturity)} tone="text-accent" /></section>
+      {!valid?<p className="card text-warn" role="alert">Check your deposit, annual rate (0–100%) and duration (up to 100 years, whole months for RD).</p>:<section className="card grid gap-3 sm:grid-cols-3"><Stat label="Total deposited" value={fmt(invested)} /><Stat label="Interest earned" value={fmt(maturity - invested)} tone="text-ok" /><Stat label="Maturity value" value={fmt(maturity)} tone="text-accent" /></section>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 {
   "name": "spendsense",
   "private": true,
-  "version": "11.0.0",
+  "version": "12.0.0",
   "type": "module",
   "scripts": {
     "predev": "node scripts/copy-ocr-assets.mjs",
@@ -22,14 +22,16 @@
     "test:whatsapp": "esbuild scripts/test-whatsapp.mjs --bundle --platform=node --format=esm --outfile=.tmp-wa.mjs && node .tmp-wa.mjs",
     "test:group-sync": "node scripts/test-group-sync.mjs",
     "test:enhanced-ai": "esbuild scripts/test-enhanced-ai.mjs --bundle --platform=node --format=esm --outfile=.tmp-enhanced-ai.mjs && node .tmp-enhanced-ai.mjs",
-    "test": "npm run test:guardrail && npm run test:server && npm run test:core && npm run test:whatsapp && npm run test:group-sync && npm run test:enhanced-ai && npm run test:v10 && npm run test:v11",
-    "test:v10": "node scripts/test-v10.mjs",
-    "test:v11": "esbuild scripts/test-v11.mjs --bundle --platform=node --format=esm --external:firebase-admin/* --outfile=.tmp-v11.mjs && node .tmp-v11.mjs"
+    "test": "npm run test:guardrail && npm run test:server && npm run test:core && npm run test:whatsapp && npm run test:group-sync && npm run test:enhanced-ai && npm run test:review && node scripts/test-modules.mjs && node scripts/test-local.mjs && node scripts/test-private-ai.mjs",
+    "test:review": "node scripts/test-review.mjs",
+    "local": "vite --mode spendsense --host localhost --port 5173 --strictPort --force --open http://localhost:5173/",
+    "prelocal": "node scripts/copy-ocr-assets.mjs"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "^8.0.2",
     "@capacitor-community/speech-recognition": "^6.0.1",
     "@capacitor-community/text-to-speech": "^5.1.0",
+    "@capacitor-firebase/authentication": "^6.3.1",
     "@capacitor/android": "^6.2.0",
     "@capacitor/app": "^6.0.2",
     "@capacitor/browser": "^6.0.4",
@@ -37,8 +39,8 @@
     "@capacitor/filesystem": "^6.0.2",
     "@capacitor/local-notifications": "^6.0.0",
     "@capacitor/share": "^6.0.3",
-    "firebase": "^13.5.1",
-    "firebase-admin": "^14.7.0",
+    "@firebase/app": "^0.13.2",
+    "@firebase/auth": "^1.10.8",
     "lucide-react": "0.453.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

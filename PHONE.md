@@ -39,11 +39,10 @@ Netlify and Cloudflare Pages work the same way.
 ## Install it like an app
 - Android (Chrome): menu, Install app (or Add to Home screen).
 - iPhone (Safari): Share, Add to Home Screen.
-After the first visit over HTTPS the app also opens offline. Scanning receipts still needs internet the first time, to download the reading engine.
+After the first visit over HTTPS the app also opens offline. English OCR uses the bundled engine; other languages require local packs.
 
 ## Important: personal data stays on each device
-Everything is stored in the browser on each device. The phone starts with its own empty data and its own
-account setup. Create an account on the phone; ordinary local accounts made on the PC are not copied automatically.
+Personal records stay on each device. Verify the phone on every new installation.
 To move transactions: PC Settings, General, Backup JSON; then on the phone Settings, General, Import File.
 (That carries transactions, recurring rules, tasks, groups, budget and currency. It does not carry user accounts or receipt images; use Scan, Backup with images for those.)
-Shared Split groups can sync using the server described in SHARED_GROUPS.md.
+Split groups are local only. Use manual summary sharing or export and restore to move records.

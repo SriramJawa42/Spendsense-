@@ -10,9 +10,9 @@ const pages = [
  ["budgets","Budgets","budgets?|savings target","Set your monthly and category limits and savings target."],
  ["accounts","Accounts","accounts?|wallets?|bank accounts?","Track balances, opening balances and account transfers."],
  ["scheduled","Scheduled","scheduled|schedules?|recurring|repeat(?:ing)? bills|subscriptions","Set recurring amounts, dates and frequencies."],
- ["scan","Scan Receipts","scan(?: receipts?)?|receipts?|ocr","Take or upload a receipt, read its fields, review and save. Optional AI reading requires the configured server."],
+ ["scan","Scan Receipts","scan(?: receipts?)?|receipts?|ocr","Take or upload a receipt, read its fields, review and save. Pro mode uses two local OCR passes."],
  ["tasks","Tasks","tasks?|to-do|reminders?|grocery list","Create lists, add tasks and due dates, and mark tasks complete."],
- ["split","Split Bills & Groups","split(?: bills)?(?: groups?)?|groups?|settle(?:ment)?s?","Create a group, enable live sync in Group info, invite each member, log shared expenses and settle balances."],
+ ["split","Split Bills & Groups","split(?: bills)?(?: groups?)?|groups?|settle(?:ment)?s?","Create a local group, add members, record expenses and settle balances. Share summaries manually."],
  ["tax","Income Tax & GST","tax|income tax|gst","Compare the app's labelled tax-year estimates and calculate inclusive or exclusive GST."],
  ["sip","SIP & Mutual Funds","sip|mutual funds?|investments?","Project SIP, lumpsum and annual step-up scenarios with an assumed rate."],
  ["loan","Loan & EMI","loan|emi|mortgage","Calculate EMI, amortization and extra monthly payments."],
@@ -26,8 +26,8 @@ export function appGuide(q) {
  const m=t.match(/^(?:please\s+)?(?:open|go to|navigate to|show(?: me)? the|take me to)\s+(.+?)(?:\s+page|\s+screen|\s+calculator)?$/);
  const guide=/\b(?:where (?:is|are|can)|how to use|how do i (?:use|open|find)|what does|guide|help with|in (?:the )?(?:app|spendsense))\b/.test(t);
  if (/^(?:what can you do|help|features|capabilities|how to use spendsense)$/.test(t)) return {text:"I can calculate math and finance estimates, analyze your records, groups, accounts, budgets, schedules and tasks, draft income or expenses, and open any app screen. Try “coffee 120”, “my group balances”, “sqrt(144)” or “open loan calculator”."};
- if(/\b(?:how|where)\b.*\b(?:live sync|invite friends?|join (?:a )?group|shared group)\b/.test(t)) return {text:"Open Split → Group info → Enable live sync. Connect to the deployed shared server, generate a private code for each member, and ask them to join in SpendSense. Changes refresh automatically while the app is open.",page:"split"};
- if(/\b(?:how|where)\b.*\b(?:scan|read)\b.*\b(?:receipt|bill|invoice)\b/.test(t))return {text:"Open Scan Receipts, take a photo or choose a receipt, select on-device or configured AI reading, review the fields, then save the transaction.",page:"scan"};
+ if(/\b(?:how|where)\b.*\b(?:live sync|invite friends?|join (?:a )?group|shared group)\b/.test(t)) return {text:"Split groups stay on this device. Open Split → New group, add members, record expenses and use Share or WhatsApp to manually send summaries. Live sync is disabled.",page:"split"};
+ if(/\b(?:how|where)\b.*\b(?:scan|read)\b.*\b(?:receipt|bill|invoice)\b/.test(t))return {text:"Open Scan Receipts, take a photo or choose a receipt, select Standard or Pro local reading, review the fields, then save the transaction.",page:"scan"};
  if(/\b(?:how|where)\b.*\b(?:export|backup|restore)\b/.test(t))return {text:"Open Settings → Backup & Restore to export or import a local JSON backup. Use Records for transaction exports and Split → Settle up for group CSV exports. Keep backups private.",page:"settings"};
  if(/\b(?:how|where)\b.*\b(?:add|log|record|edit|delete)\b.*\b(?:expense|income|transaction|record)s?\b/.test(t))return {text:"Use Add to enter an amount, category, account, date and note, then save. In Records, select an existing entry to edit or delete it. You can also say “add coffee 120” here to draft an expense.",page:"records"};
  const hit=m?pages.find(p=>new RegExp("^(?:"+p[2]+")$").test(m[1])):guide?pages.find(p=>new RegExp("\\b(?:"+p[2]+")\\b").test(t)):null;

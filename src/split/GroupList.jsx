@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Lock, Plus, Users, X } from "lucide-react";
 import Modal from "../components/Modal";
-import { live, totalSpend } from "../splitMath";
+import { live, totalSpend, balances, me } from "../splitMath";
 import { waInvite } from "./whatsapp";
 
 export function Avatar({ name }) {
@@ -56,24 +56,30 @@ function NewGroup({ groups, close, create, userName }) {
           <button type="button" className="ghost mb-1 mr-1" key={m} onClick={() => collect(m)}><Plus size={14}/>{m}</button>)}
       </div>}
       <label className="lbl">WhatsApp group link (optional)<input placeholder="https://chat.whatsapp.com/…" value={link} onChange={e => setLink(e.target.value)} /></label>
-      <p className="text-xs text-dim">Create the group, then enable live sync in Group info to share it with friends.</p>
+      <p className="text-xs text-dim">The group is saved on this device. Share a summary manually when needed.</p>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <button className="btn">Create group</button>
     </form>
   </Modal>;
 }
 
-export default function GroupList({ groups, gid, pick, create, fmt, onJoin, onServer, onRestore, userName }) {
+export default function GroupList({ user, groups, gid, pick, create, fmt, userName }) {
   const [query, search] = useState("");
   const [open, setOpen] = useState(false);
-  const shown = groups.filter(g => [g.name, ...g.members].some(v => v.toLowerCase().includes(query.trim().toLowerCase())))
+  const [scope,filter]=useState("All");
+  const amounts=new Map(groups.map(g=>[g.id,balances(g)[me(g,user)]]));
+  const values=[...amounts.values()].filter(Number.isFinite);
+  const shown = groups.filter(g=>scope==="All" || (scope==="I owe"?amounts.get(g.id)<0:scope==="Owed to me"?amounts.get(g.id)>0:amounts.get(g.id)===0)).filter(g => [g.name, ...g.members].some(v => v.toLowerCase().includes(query.trim().toLowerCase())))
     .sort((a,b) => (b.log?.at(-1)?.at || 0) - (a.log?.at(-1)?.at || 0));
   return <aside className={gid ? "hidden min-w-0 md:block" : "min-w-0"}>
     <div className="mb-4 flex items-center justify-between">
       <h2 className="text-xl font-bold">Groups</h2>
       <button className="btn flex items-center gap-1" onClick={() => setOpen(true)}><Plus size={16}/> New group</button>
     </div>
-    <div className="mb-3 flex flex-wrap gap-2"><button className="ghost" onClick={onJoin}>Join group</button><button className="ghost" onClick={onServer}>Shared server</button><button className="ghost" onClick={onRestore}>Restore my groups</button></div>
+    {groups.length>0 && <><div className="mb-3 grid grid-cols-2 gap-2 rounded-2xl bg-panel p-3 text-xs text-dim">
+    <div>You owe<b className="block text-lg text-warn">{fmt(values.reduce((a,v)=>a+Math.max(0,-v),0))}</b></div>
+    <div>You get back<b className="block text-lg text-ok">{fmt(values.reduce((a,v)=>a+Math.max(0,v),0))}</b></div></div>
+    <div className="mb-2 flex flex-wrap gap-1">{["All","I owe","Owed to me","Settled"].map(k=><button key={k} className={"pill !px-2 !text-xs "+(scope===k?"pill-on":"")} aria-pressed={k===scope} onClick={()=>filter(k)}>{k}</button>)}</div></>}
     {groups.length > 0 && <input type="search" aria-label="Search groups" placeholder="Search groups or members" value={query} onChange={e => search(e.target.value)}/>}
     <div className="mt-3 grid gap-1">
       {shown.map(g => {
@@ -83,7 +89,8 @@ export default function GroupList({ groups, gid, pick, create, fmt, onJoin, onSe
           <Avatar name={g.name}/>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1">{g.locked && <Lock size={12}/>}<b className="truncate">{g.name}</b><small className="ml-auto text-dim">{fmt(totalSpend(g))}</small></span>
-            <span className="block truncate text-xs text-dim">{last ? last.kind === "settle" ? `${last.from} paid ${last.to}` : `${last.paidBy} · ${last.desc}` : g.members.join(", ")}</span>{g.cloud && <span className="block text-xs text-ok">Shared group</span>}
+            <span className="block truncate text-xs text-dim">{last ? last.kind === "settle" ? `${last.from} paid ${last.to}` : `${last.paidBy} · ${last.desc}` : g.members.join(", ")}</span>{g.formerlyShared && <span className="block text-xs text-dim">Local copy</span>}
+            {amounts.get(g.id)!=null && <span className="mt-1 block text-xs font-semibold">{amounts.get(g.id)===0?"Settled":(amounts.get(g.id)<0?"You owe ":"You get back ")+fmt(Math.abs(amounts.get(g.id)))}</span>}
           </span>
         </button>;
       })}

@@ -13,8 +13,8 @@ echo.
 echo Answer the questions like this:
 echo   Set up and deploy?                  Y
 echo   Which scope?                        your account
-echo   Link to existing project?           N
-echo   Project name?                       spendsense
+echo   Link to existing project?           Y
+echo   Project name?                       Select the existing SpendSense project
 echo   Directory where code is located?    ./   (just press Enter)
 echo   Modify settings?                    N
 echo.

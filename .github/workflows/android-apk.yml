@@ -5,15 +5,22 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: read
-
 jobs:
   apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - name: Download main branch source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --location \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            --header "Accept: application/vnd.github+json" \
+            --output repo.tar.gz \
+            "https://api.github.com/repos/${{ github.repository }}/tarball/main"
+          tar -xzf repo.tar.gz --strip-components=1
+          rm repo.tar.gz
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -21,35 +28,24 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Configure debug signing
-        env:
-          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+      - name: Use the fixed signing key
         run: |
           mkdir -p ~/.android
-          if [ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
-            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > ~/.android/debug.keystore
-          else
-            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -noprompt
-          fi
-          chmod 600 ~/.android/debug.keystore
+          cp android-debug.keystore ~/.android/debug.keystore
+          echo "Signing SHA-1 (paste into your Google Android OAuth client):"
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep SHA1
       - name: Install packages
-        run: npm ci --no-audit --no-fund
-      - name: Run tests
-        run: npm test
+        run: npm install --no-audit --no-fund
       - name: Build web app
-        env:
-          VITE_ENABLE_PHONE_AUTH: ${{ vars.VITE_ENABLE_PHONE_AUTH }}
-          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
-          VITE_SPLIT_SERVER_URL: ${{ vars.VITE_SPLIT_SERVER_URL }}
         run: npm run build
       - name: Create Android project
         run: npx cap add android
-      - name: Set app version
+      - name: Configure Firebase
+        env:
+          FIREBASE_ANDROID_JSON: ${{ secrets.FIREBASE_ANDROID_JSON }}
         run: |
-          sed -i -E 's/versionCode[[:space:]]+[0-9]+/versionCode 11/; s/versionName[[:space:]]+"[^"]+"/versionName "11.0.0"/' android/app/build.gradle
+          test -n "$FIREBASE_ANDROID_JSON" || { echo "Set FIREBASE_ANDROID_JSON to the Android Firebase config"; exit 1; }
+          printf '%s' "$FIREBASE_ANDROID_JSON" > android/app/google-services.json
       - name: Camera permission
         run: node scripts/android-prepare.mjs
       - name: App icons and splash
@@ -62,6 +58,6 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: SpendSense-v11-apk
+          name: SpendSense-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

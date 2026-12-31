@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createWorker } from "tesseract.js";
-import { AlertTriangle, Camera, CheckCircle2, Download, Eye, FileText, ImagePlus, Loader2, RefreshCw, RotateCw, Sparkles, Trash2, Upload, UploadCloud } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, Download, Eye, FileText, Loader2, RefreshCw, RotateCw, Sparkles, Trash2, Upload, ImagePlus } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
-import {getData} from "../dataStore";
 import { useData } from "../useData";
 import { useOptions } from "../options";
 import { useToast } from "../components/Toast";
@@ -10,8 +9,7 @@ import Modal from "../components/Modal";
 import { downloadFile, line } from "../reports";
 import { downloadBlob, enhance, shrink, toDataUrl } from "../scan/image";
 import { parseReceipt } from "../scan/parse";
-import { LANGS, getScanLang, langName, ocrCode, setScanLang } from "../scan/langs";
-import { askScan, getConfig, saveConfig, scanServerPossible } from "../advisor/service";
+import { LANGS, getScanLang, ocrCode, setScanLang } from "../scan/langs";
 import { deleteReceipt, listReceipts, putReceipt } from "../scan/receiptStore";
 import { today, uid } from "../utils";
 
@@ -40,11 +38,9 @@ export default function Scan() {
   const { data, update, fmt } = useData();
   const { opts } = useOptions();
   const toast = useToast();
-  const [pro,setPro]=useState(()=>localStorage.getItem("spendsense:scan-pro")==="1");
-  const saving=useRef(new Set());
   const [queue, setQueue] = useState([]);
   const [lang, setLang] = useState(getScanLang);
-  const [aiMode, setAiMode] = useState(() => !!getConfig().scanAI);
+  const [proMode, setProMode] = useState(false);
   const [paste, setPaste] = useState("");
   const [saved, setSaved] = useState([]);
   const [dbErr, setDbErr] = useState("");
@@ -71,20 +67,17 @@ export default function Scan() {
     fetch("/ocr/status.json").then((r) => r.json()).then((s) => {
       const ok = s.worker && s.core && s.eng;
       if (ok) { const b = window.location.origin; local.current = { worker: `${b}/ocr/worker.min.js`, core: `${b}/ocr/`, lang: `${b}/ocr/lang` }; }
-      setEngine(ok ? "offline" : "online");
-    }).catch(() => setEngine("online"));
+      setEngine(ok ? "offline" : "unavailable");
+    }).catch(() => setEngine("unavailable"));
   }, []);
 
   async function getWorker(l) {
     if (worker.current?.lang === l) return worker.current.w;
     if (worker.current) { await worker.current.w.terminate().catch(() => {}); worker.current = null; }
     const logger = (m) => { if (m.status === "recognizing text") progressFn.current(m.progress); };
-    let w = null;
-    if (l === "eng" && local.current) {
-      try { w = await withTimeout(createWorker(l, 1, { logger, workerPath: local.current.worker, corePath: local.current.core, langPath: local.current.lang, gzip: true }), 30000); }
-      catch { w = null; local.current = null; setEngine("online"); }
-    }
-    if (!w) w = await createWorker(l, 1, { logger });
+    if(!local.current)throw Error("Local OCR engine unavailable");
+    if(!/^[a-z_]+(?:\+[a-z_]+)*$/.test(l))throw Error("Invalid language");
+    const w = await withTimeout(createWorker(l, 1, {logger, workerPath: local.current.worker, corePath: local.current.core, langPath: local.current.lang, gzip:true}),30000);
     worker.current = { lang: l, w };
     return w;
   }
@@ -100,25 +93,7 @@ export default function Scan() {
     (async () => {
       try {
         patch(next.id, { status: "reading", progress: 0, stage: "Preparing image…" });
-        const color = await shrink(next.file, pro?2600:2000, 0.92, next.rotation || 0);
-        let aiNote = "";
-        const cfg = getConfig();
-        if (aiMode && cfg.scanAI) {
-          if (!scanServerPossible(cfg)) aiNote = "AI reading needs a server address (Advisor settings). This was read on your device.";
-          else {
-            patch(next.id, { stage: "Reading with AI…" });
-            const dataUrl = await toDataUrl(await shrink(color, 1600, 0.8));
-            const res = await askScan({ image: dataUrl, language: langName(lang), expenseCategories: opts.expense, incomeCategories: opts.income, methods: opts.methods, currency: dataRef.current.currency }, cfg);
-            if (res.ok) {
-              const f = res.fields, mem = dataRef.current.merchantMap?.[merchantKey(f.note)];
-              patch(next.id, { status: "done", progress: 1, stage: "", blob: color, text: res.text || "", confidence: f.confidence === "high" ? 95 : f.confidence === "medium" ? 75 : 50, pass: "ai", amounts: [f.amount], items: res.items || [], original: res.original,
-                fields: { type: f.type, amount: String(f.amount), category: mem?.category || f.category, method: mem?.method || f.method, date: f.date || today(), note: f.note } });
-              log("scan.extract", `${next.file.name} (ai)`);
-              return;
-            }
-            aiNote = res.blocked ? "That image doesn't look like a receipt or payment record. Check it, or enter the details yourself." : "AI reading wasn't available, so this was read on your device.";
-          }
-        }
+        const color = await shrink(next.file, 2000, 0.92, next.rotation || 0);
         const w = await getWorker(ocrCode(lang));
         progressFn.current = (p) => patch(next.id, { progress: p });
         const ps = { expense: opts.expense, methods: opts.methods };
@@ -129,7 +104,7 @@ export default function Scan() {
           const r = await readText(w, gray);
           best = { r, p: parseReceipt(r.text, ps) };
         }
-        if (pro || !best || best.r.confidence < 65 || best.p.amount === "") {
+        if (proMode || !best || best.r.confidence < 65 || best.p.amount === "") {
           patch(next.id, { stage: "Improving the scan…", progress: 0 });
           try {
             const bw = await enhance(color, "bw");
@@ -141,15 +116,15 @@ export default function Scan() {
         const { r, p } = best;
         const mem = dataRef.current.merchantMap?.[merchantKey(p.merchant)];
         patch(next.id, {
-          status: "done", progress: 1, stage: "", blob: color, text: r.text.trim(), confidence: r.confidence, pass, aiNote, amounts: p.amounts, items: p.items,
+          status: "done", progress: 1, stage: "", blob: color, text: r.text.trim(), confidence: r.confidence, pass, amounts: p.amounts, items: p.items,
           fields: { type: p.type, amount: p.amount === "" ? "" : String(p.amount), category: mem?.category || p.category, method: mem?.method || p.method, date: p.date || today(), note: p.merchant },
         });
         log("scan.extract", `${next.file.name} (${pass})`);
       } catch {
-        patch(next.id, { status: "error", stage: "", error: "Couldn't read this image. Check that it's a JPG, PNG or WebP photo. If this is the first scan, an internet connection is needed to download the reading engine." });
+        patch(next.id, { status: "error", stage: "", error: "Couldn't read this image with the installed local OCR pack. Try English, a clearer JPG/PNG/WebP image, or paste the text. Other languages require a local language pack." });
       } finally { running.current = false; setQueue((q) => [...q]); }
     })();
-  }, [queue, lang, aiMode, pro, opts, patch, log]);
+  }, [queue, lang, proMode, opts, patch, log]);
 
   const addFiles = useCallback((files) => {
     const items = [], errs = [];
@@ -178,17 +153,12 @@ export default function Scan() {
   };
   const removeItem = (it) => { URL.revokeObjectURL(it.url); setQueue((q) => q.filter((i) => i.id !== it.id)); };
   const rescan = (it, extra = {}) => patch(it.id, { status: "queued", error: "", formErr: "", ...extra });
-  const isDup = (f) => { const a = parseFloat(f.amount); return a > 0 && getData(user.id).tx.find((x) => x.date === f.date && x.type === f.type && Math.abs(x.amount - a) < 0.01); };
+  const isDup = (f) => { const a = parseFloat(f.amount); return a > 0 && data.tx.find((x) => x.date === f.date && x.type === f.type && Math.abs(x.amount - a) < 0.01); };
 
   const saveItem = async (it, quiet) => {
-    if(saving.current.has(it.id))return false;
     const f = it.fields, amount = parseFloat(f.amount);
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(f.date||"")){patch(it.id,{formErr:"Choose a valid date."});return false;}
-    if(quiet&&(isDup(f)||it.confidence<65||pro)){patch(it.id,{formErr:"Review this receipt individually before saving."});return false;}
-    if(!quiet&&isDup(f)&&!window.confirm("A record has the same date, type and amount. Save another anyway?"))return false;
     if (!(amount > 0)) { patch(it.id, { formErr: "Enter an amount greater than zero." }); return false; }
     if (!f.category || !f.method) { patch(it.id, { formErr: "Choose a category and payment method." }); return false; }
-    saving.current.add(it.id);
     const txId = uid(), receiptId = it.keep ? uid() : null, key = merchantKey(f.note);
     const t = { id: txId, type: f.type, amount, category: f.category, method: f.method, date: f.date, note: f.note.trim().slice(0, 60), ...(receiptId ? { receiptId } : {}) };
     update((d) => ({ ...d, tx: [...d.tx, t], ...(key.length >= 3 ? { merchantMap: { ...(d.merchantMap || {}), [key]: { category: f.category, method: f.method } } } : {}) }));
@@ -198,7 +168,7 @@ export default function Scan() {
       try { await putReceipt({ id: receiptId, userId: user.id, name: it.file.name, type: it.blob.type || "image/jpeg", blob: it.blob, createdAt: new Date().toISOString(), text: it.text, confidence: it.confidence, fields: { ...f, amount }, txId }); await refresh(); }
       catch { patch(it.id, { formErr: "The transaction was saved, but the image couldn't be stored in this browser." }); }
     }
-    if (!quiet) toast({ text: `Saved ${f.category} ${fmt(amount)}`, actionLabel: "Undo", onAction: async () => { update((d) => ({ ...d, tx: d.tx.filter((x) => x.id !== txId) })); if (receiptId) { await deleteReceipt(receiptId).catch(() => {}); refresh(); } saving.current.delete(it.id); patch(it.id, { status: "done" }); log("scan.undo", f.category); } });
+    if (!quiet) toast({ text: `Saved ${f.category} ${fmt(amount)}`, actionLabel: "Undo", onAction: async () => { update((d) => ({ ...d, tx: d.tx.filter((x) => x.id !== txId) })); if (receiptId) { await deleteReceipt(receiptId).catch(() => {}); refresh(); } patch(it.id, { status: "done" }); log("scan.undo", f.category); } });
     return true;
   };
 
@@ -233,13 +203,13 @@ export default function Scan() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="mb-4"><div className="flex justify-between items-center gap-2"><h2 className="text-2xl font-extrabold">Scan receipts</h2><button className={pro?"btn":"ghost"} aria-pressed={pro} onClick={()=>{setPro(!pro);localStorage.setItem("spendsense:scan-pro",!pro?"1":"0");}}>{pro?"Pro mode on":"Enable Pro mode"}</button></div>
+      <div className="mb-4"><div className="eyebrow">Scan</div><h2 className="text-2xl font-extrabold">Scan receipts & screenshots</h2>
         <p className="text-sm text-dim">Photograph a bill or upload a UPI payment screenshot. SpendSense reads the amount, date, merchant, category and payment method. Check the details, then save.</p></div>
 
       <section className="card">
         <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}
           className={`grid place-items-center gap-3 rounded-2xl border-2 border-dashed px-4 py-8 text-center transition ${drag ? "border-accent bg-accent/10" : "border-line bg-panel2/40"}`}>
-          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/15 text-accent"><UploadCloud size={26} /></span>
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/15 text-accent"><ImagePlus size={26} /></span>
           <div><div className="font-bold">Drop images here</div><div className="text-sm text-dim">or paste a screenshot (Ctrl+V) · JPG, PNG, WebP · up to {MAX_MB} MB each</div></div>
           <div className="flex flex-wrap justify-center gap-2">
             <button className="btn inline-flex items-center gap-1.5" onClick={() => camRef.current.click()}><Camera size={15} /> Take photo</button>
@@ -251,15 +221,14 @@ export default function Scan() {
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-dim">
           <label className="flex items-center gap-2">Language<select value={lang} onChange={(e) => { setLang(e.target.value); setScanLang(e.target.value); }} className="!w-auto !py-1.5">{LANGS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></label>
-          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${engine === "offline" && lang === "eng" ? "bg-ok/15 text-ok" : "bg-panel2"}`}>{lang !== "eng" ? "Language pack downloads once (internet)" : engine === "offline" ? "Works offline" : engine === "online" ? "Needs internet on first use" : "Checking…"}</span>
+          <span className="rounded-full bg-panel2 px-2.5 py-1 text-xs font-semibold text-dim">{engine==="offline"?(lang==="eng"?"English pack ready":"Requires local language pack"):engine==="checking"?"Checking…":"Local engine unavailable"}</span>
         </div>
-        {pro&&<div className="mb-3 rounded-xl border border-accent/40 bg-accent/10 p-3 text-sm"><b>Pro scan</b><p className="text-dim text-xs mt-1">Higher-resolution input, dual-pass contrast reading in local mode, duplicate checks and individual review before saving.</p></div>}
         <div className="mt-3 rounded-2xl border border-line p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><div className="text-sm font-semibold">Reading method</div><div className="text-xs text-dim">{aiMode ? "AI attempts to extract handwriting and multilingual receipts. Verify all results. The image is sent to your SpendSense server and Anthropic." : "Free on-device OCR. Images are not sent to the cloud."}</div></div>
+            <div><div className="text-sm font-semibold">Private receipt reading</div><div className="text-xs text-dim">No image upload. Pro mode runs both local enhancement passes.</div></div>
             <div className="flex rounded-xl border border-line bg-panel2 p-1">
-              <button className={`pill ${!aiMode ? "pill-on" : ""}`} onClick={() => { setAiMode(false); saveConfig({ ...getConfig(), scanAI: false, scanOptInV11: true }); }}>On this device</button>
-              <button className={`pill ${aiMode ? "pill-on" : ""}`} onClick={() => { if (!aiMode && !window.confirm("AI reading sends receipt images to your configured provider and may incur charges. Continue?")) return; setAiMode(true); saveConfig({ ...getConfig(), scanAI: true, scanOptInV11: true }); }}>AI reading (optional)</button>
+              <button className={`pill ${!proMode?"pill-on":""}`} onClick={()=>setProMode(false)}>Standard</button>
+              <button className={`pill ${proMode?"pill-on":""}`} onClick={()=>setProMode(true)}>Pro · local</button>
             </div>
           </div>
         </div>
@@ -273,7 +242,8 @@ export default function Scan() {
         <button className="btn mt-2" disabled={!paste.trim()} onClick={addText}>Read message</button>
       </section>
 
-      {ready.length > 1 && !pro && <div className="mb-4 flex items-center justify-between rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3"><span className="text-sm font-semibold">{ready.length} receipts ready to save</span><button className="btn" onClick={saveAll}>Save all</button></div>}
+      {queue.length>0&&<div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm" role="status"><span>{ready.length} ready to review · {queue.filter(x=>x.status==="saved").length} saved</span>{queue.some(x=>x.status==="error")&&<button className="ghost" onClick={()=>queue.filter(x=>x.status==="error").forEach(x=>rescan(x))}>Retry failed scans</button>}</div>}
+      {ready.length > 1 && <div className="mb-4 flex items-center justify-between rounded-2xl border border-accent/40 bg-accent/10 px-4 py-3"><span className="text-sm font-semibold">{ready.length} receipts ready to save</span><button className="btn" onClick={saveAll}>Save all</button></div>}
 
       {queue.map((it) => {
         const dup = it.status === "done" ? isDup(it.fields) : null;
@@ -287,9 +257,8 @@ export default function Scan() {
                 {it.status === "reading" && (<div className="mt-2"><div className="flex items-center gap-2 text-sm text-dim"><Loader2 size={15} className="animate-spin" /> {it.stage} {it.progress > 0 ? `${Math.round(it.progress * 100)}%` : ""}</div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-panel2"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${Math.max(4, it.progress * 100)}%` }} /></div></div>)}
                 {it.status === "error" && (<div className="mt-2"><p role="alert" className="text-sm text-danger">{it.error}</p><button className="ghost mt-2" onClick={() => rescan(it)}><RefreshCw size={14} /> Try again</button></div>)}
                 {it.status === "saved" && (<p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-ok"><CheckCircle2 size={16} /> Saved as a transaction{it.keep ? " with the image" : ""}.</p>)}
-                {it.status === "done" && (<div className="mt-2 flex flex-wrap items-center gap-2"><Confidence value={it.confidence} />{it.pass === "ai" && <span className="flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent"><Sparkles size={11} /> AI read</span>}{it.pass === "enhanced" && <span className="flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent"><Sparkles size={11} /> Enhanced scan</span>}</div>)}
+                {it.status === "done" && (<div className="mt-2 flex flex-wrap items-center gap-2"><Confidence value={it.confidence} />{it.pass === "enhanced" && <span className="flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent"><Sparkles size={11} /> Enhanced scan</span>}</div>)}
                 {it.formErr && it.status === "saved" && <p role="alert" className="mt-1 text-sm text-warn">{it.formErr}</p>}
-                {it.aiNote && <p className="mt-2 text-xs text-warn">{it.aiNote}</p>}
                 {it.original && it.original !== it.fields?.note && <p className="mt-1 text-xs text-dim">Original name: {it.original}</p>}
                 {(it.status === "done" || it.status === "error") && it.pass !== "text" && <div className="mt-3 flex flex-wrap gap-2"><button className="ghost" onClick={() => rescan(it, { rotation: ((it.rotation || 0) + 90) % 360 })}><RotateCw size={14} /> Rotate and re-scan</button>{it.status === "done" && <button className="ghost" onClick={() => rescan(it, { forceBw: true })}><Sparkles size={14} /> Enhance and re-scan</button>}</div>}
               </div>

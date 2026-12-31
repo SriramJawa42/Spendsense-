@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import {advancedCalculation,matrixCalc} from "../src/advisor/advanced.js";
+import {localModelAnswer,modelStatus,prepareModel} from "../src/advisor/localModel.js";
+import {readChat,writeChat,clearStoredChat} from "../src/advisor/chatStore.js";
+import {readFileSync} from "node:fs";
+const fmt=n=>n.toFixed(2);
+assert.equal(matrixCalc("determinant [[1,2],[3,4]]").rows[0][1],"-2");
+assert.equal(matrixCalc("inverse [[1,2],[3,4]]").rows[0][1],"[-2, 1]\n[1.5, -0.5]");
+assert.equal(matrixCalc("matrix [[1,2],[3,4]] * [[5,6],[7,8]]").rows[0][1],"[19, 22]\n[43, 50]");
+assert.equal(matrixCalc("linear system [[2,1],[1,-1]] = [[5],[1]]").rows[0][1],"[2]\n[1]");
+assert.match(matrixCalc("inverse [[1,2],[2,4]]").rows[0][1],/singular/);
+assert.equal(advancedCalculation("differentiate 3x^2+2x-5",fmt).rows[0][1],"6x+2");
+assert.equal(advancedCalculation("integrate 2x from 0 to 4",fmt).rows[1][1],"16");
+assert.equal(advancedCalculation("Compare EMI 5 lakh at 9% for 3 years vs 8% for 4 years",fmt).title,"Loan comparison");
+assert.equal(advancedCalculation("EMI 5 lakh at 9% for 3 years extra 1000",fmt).title,"EMI prepayment");
+assert.equal(advancedCalculation("room 12 x 10 ft",fmt).rows[0][1],"120 ft²");
+globalThis.fetch=()=>{throw Error("No network allowed");};
+assert.equal(await modelStatus(),"unavailable");assert.equal(await localModelAnswer("Question"),null);
+let created=0, prompts=[],destroyed=0;
+globalThis.LanguageModel={availability:async()=>"downloadable",create:async()=>{created++;return {prompt:async(q)=>{prompts.push(q);return "local result";},destroy(){destroyed++;}}}};
+assert.equal(await localModelAnswer("private"),null);assert.equal(created,0);
+assert(await prepareModel());assert.equal(prompts.length,0);assert.equal(destroyed,1);
+globalThis.LanguageModel.availability=async()=>"available";
+assert.equal(await localModelAnswer("private question"),"local result");assert.deepEqual(prompts,["private question"]);assert.equal(destroyed,2);
+let storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+writeChat("a",[{id:"1",text:"private",action:{type:"budget",amount:10}}]);assert.equal(readChat("b").length,0);assert.match(readChat("a")[0].done,/Expired/);clearStoredChat("a");assert.equal(readChat("a").length,0);
+for(const file of ["src/advisor/AdvisorLauncher.jsx","src/advisor/localModel.js","src/advisor/service.js","src/pages/Scan.jsx","src/speech.js","src/advisor/voice.js"]){
+ const s=readFileSync(file,"utf8");assert(!/api\/advisor|api\/scan|askServer|askScan|anthropic\.com|SpeechRecognition\.start|TextToSpeech\.speak/.test(s),file);
+}
+console.log("Private AI tests passed: matrix algebra, calculus, EMI, local-model gating, isolated chat, no network inference.");

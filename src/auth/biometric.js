@@ -43,7 +43,8 @@ export async function bioVerify(uid, reason = "Unlock SpendSense") {
     }
     const cred = read().users?.[uid]?.cred;
     if (!cred) return { ok: false, error: "Fingerprint is not set up for this account." };
-    await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: "public-key", id: unb64(cred) }], userVerification: "required", timeout: 60000 } });
+    const assertion = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: "public-key", id: unb64(cred) }], userVerification: "required", timeout: 60000 } });
+    if (!assertion || b64(assertion.rawId) !== cred) return {ok:false,error:"Device verification failed."};
     return { ok: true };
   } catch (e) {
     if (isNative()) return { ok: false, error: nativeError(e) };

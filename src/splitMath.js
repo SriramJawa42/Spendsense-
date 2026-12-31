@@ -35,9 +35,12 @@ export function shareMap(i) {
 
 // Checks the numbers typed for an unequal split. Returns { ok, error, left }.
 export function validateAlloc({ mode, amount, split, alloc }) {
+  if (!Number.isFinite(Number(amount)) || amount>1e12 || Math.abs(amount*100-Math.round(amount*100))>1e-6) return {ok:false,error:"Use a valid bill amount with at most two decimals.",left:0};
   if (!(amount > 0)) return { ok: false, error: "Enter the amount first.", left: 0 };
   if (!split.length) return { ok: false, error: "Pick at least one person.", left: 0 };
+  if(new Set(split).size!==split.length || !SPLIT_MODES.some(([id])=>id===mode))return {ok:false,error:"Check members and split type.",left:0};
   if (mode === "equal") return { ok: true, left: 0 };
+  if(split.some(n=>{const v=Number(alloc?.[n]??0);return !Number.isFinite(v)||v<0||v>1e12||(mode!=="shares" && Math.abs(v*100-Math.round(v*100))>1e-6)}))return {ok:false,error:"Use nonnegative values and up to two decimals for amounts or percentages.",left:0};
   const sum = split.reduce((s, n) => s + (Number(alloc?.[n]) || 0), 0);
   if (mode === "exact") { const left = r2(amount - sum); return Math.abs(left) < 0.01 ? { ok: true, left: 0 } : { ok: false, left, error: left > 0 ? `${left.toFixed(2)} still to assign.` : `Amounts are ${(-left).toFixed(2)} over the bill.` }; }
   if (mode === "percent") { const left = r2(100 - sum); return Math.abs(left) < 0.01 ? { ok: true, left: 0 } : { ok: false, left, error: left > 0 ? `${left}% still to assign.` : `Percentages are ${-left}% over 100.` }; }
@@ -56,18 +59,22 @@ export function balances(g) {
   return Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v / 100]));
 }
 
-// Fewest payments that settle everyone (biggest debtor pays biggest creditor first).
+// Suggested payments that settle everyone (biggest debtor pays biggest creditor first).
 export function suggest(net) {
-  const cr = [], db = [];
-  Object.entries(net).forEach(([n, v]) => { const r = r2(v); if (r > 0.009) cr.push([n, r]); else if (r < -0.009) db.push([n, -r]); });
-  cr.sort((a, b) => b[1] - a[1]); db.sort((a, b) => b[1] - a[1]);
-  const out = []; let i = 0, j = 0;
-  while (i < db.length && j < cr.length) {
-    const a = Math.min(db[i][1], cr[j][1]);
-    out.push({ from: db[i][0], to: cr[j][0], amount: r2(a) });
-    db[i][1] -= a; cr[j][1] -= a;
-    if (db[i][1] < 0.01) i++;
-    if (cr[j][1] < 0.01) j++;
+  const cr=[],db=[];
+  for(const [name,value] of Object.entries(net)){
+    const v=cents(value);
+    if(v) (v>0?cr:db).push([name,Math.abs(v)]);
+  }
+  cr.sort((a,b)=>b[1]-a[1]); db.sort((a,b)=>b[1]-a[1]);
+  const out=[];
+  let i=0,j=0;
+  while(i<db.length && j<cr.length){
+    const due=Math.min(db[i][1],cr[j][1]);
+    out.push({from:db[i][0],to:cr[j][0],amount:due/100});
+    db[i][1]-=due;cr[j][1]-=due;
+    if(!db[i][1])i++;
+    if(!cr[j][1])j++;
   }
   return out;
 }

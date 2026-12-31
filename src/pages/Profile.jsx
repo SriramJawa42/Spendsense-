@@ -3,7 +3,7 @@ import { useAuth } from "../auth/AuthContext";
 
 export default function Profile() {
   const { user, updateProfile, changePassword } = useAuth();
-  const [p, setP] = useState({ name: user.name, email: user.email });
+  const [p, setP] = useState({ name: user.name, email: user.email, contactPhone:user.contactPhone||"" });
   const [pw, setPw] = useState({ old: "", next: "", again: "" });
   const [m1, setM1] = useState(null);
   const [m2, setM2] = useState(null);
@@ -22,18 +22,18 @@ export default function Profile() {
     <div className="grid gap-4 md:grid-cols-2">
       <form onSubmit={saveProfile} className="grid content-start gap-3">
         <h4 className="font-semibold">Details</h4>
-        <label className="lbl">Login username<input disabled value={user.username} /></label>
+        {user.phoneUid ? <label className="lbl">Verified mobile<input disabled value={user.phone} /></label> : <label className="lbl">Contact number (optional, unverified)<input type="tel" maxLength={24} value={p.contactPhone} onChange={e=>setP({...p,contactPhone:e.target.value})}/></label>}
         <label className="lbl">Role<input disabled value={user.role} /></label>
         <label className="lbl">Display name<input required value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} /></label>
-        <label className="lbl">Email<input type="email" value={p.email} onChange={(e) => setP({ ...p, email: e.target.value })} /></label>
+        <label className="lbl">Contact email<input type="email" value={p.email} onChange={(e) => setP({ ...p, email: e.target.value })} /></label>
         {note(m1)}<button className="btn">Save details</button>
       </form>
       <form onSubmit={savePw} className="grid content-start gap-3">
-        <h4 className="font-semibold">Change password</h4>
-        <label className="lbl">Current password<input type="password" autoComplete="current-password" required value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></label>
+        <h4 className="font-semibold">{user.passwordEnabled ? "Change password" : "Set password"}</h4>
+        {user.passwordEnabled && <label className="lbl">Current password<input type="password" autoComplete="current-password" required value={pw.old} onChange={(e) => setPw({ ...pw, old: e.target.value })} /></label>}
         <label className="lbl">New password<input type="password" autoComplete="new-password" required value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
         <label className="lbl">Repeat new password<input type="password" autoComplete="new-password" required value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} /></label>
-        {note(m2)}<button className="btn">Change password</button>
+        {note(m2)}<button className="btn">{user.passwordEnabled ? "Change password" : "Set password"}</button>
       </form>
     </div>
   );

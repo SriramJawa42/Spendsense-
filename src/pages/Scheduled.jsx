@@ -39,6 +39,7 @@ export default function Scheduled() {
     return g;
   }, [data.rec, q, t0]);
 
+  const soon=[...groups.Today,...groups.Tomorrow,...groups["This week"]].filter(x=>x.r.type==="expense");
   const save = (e) => {
     e.preventDefault();
     const amount = parseFloat(f.amount);
@@ -65,6 +66,8 @@ export default function Scheduled() {
         <button className="btn inline-flex items-center gap-1.5" onClick={() => { setF({ ...blank(), category: opts.expense[0] || "", method: opts.methods[0] || "" }); setErr(""); }}><Plus size={16} /> New schedule</button>
       </div>
 
+      {soon.length>0&&<div className="card text-sm">Bills due through {addDays(t0,7)} · {soon.length} schedules<b className="mt-1 block text-xl">{fmt(soon.reduce((v,x)=>v+Number(x.r.amount),0))}</b><span className="text-xs text-dim">Next payment per matching schedule</span></div>}
+      {q&&!Object.values(groups).flat().length&&<p className="card">No matching schedules. <button className="text-accent" onClick={()=>setQ("")}>Clear search</button></p>}
       {f && (
         <form onSubmit={save} className="card grid gap-3 sm:grid-cols-2">
           <label className="lbl">Type<select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value, category: (e.target.value === "income" ? opts.income : opts.expense)[0] || "" })}><option value="expense">Expense</option><option value="income">Income</option></select></label>

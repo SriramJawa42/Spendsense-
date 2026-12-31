@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import {useToast} from "../components/Toast";
 import { useAuth } from "../auth/AuthContext";
 import { useData } from "../useData";
 import { addDays, today, uid } from "../utils";
@@ -14,13 +15,16 @@ export default function Tasks() {
   const [due, setDue] = useState("");
   const [newList, setNewList] = useState("");
   const [err, setErr] = useState("");
+  const toast=useToast();
+  const [filter,show]=useState("All");
   const t0 = today();
   const items = data.tasks.filter((t) => t.list === list).sort((a, b) => Number(a.done) - Number(b.done) || (a.due || "9").localeCompare(b.due || "9"));
   const open = items.filter((t) => !t.done).length;
 
-  const add = (e) => { e.preventDefault(); if (!text.trim()) return; update((d) => ({ ...d, tasks: [...d.tasks, { id: uid(), list, text: text.trim(), due, done: false }] })); log("task.add", `${list}: ${text.trim()}`); setText(""); setDue(""); };
+  const add = (e) => { e.preventDefault(); if (!text.trim()) return; update((d) => ({ ...d, tasks: [...d.tasks, { id: uid(), list, text: text.trim(), due, done: false }] })); log("task.add", `${list}: ${text.trim()}`); setText(""); setDue("");show("All"); };
   const toggle = (id) => update((d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }));
-  const del = (id) => update((d) => ({ ...d, tasks: d.tasks.filter((t) => t.id !== id) }));
+  const del = (id) => {const old=items.find(x=>x.id===id);update(d=>({...d,tasks:d.tasks.filter(t=>t.id!==id)}));toast({text:"Task removed",actionLabel:"Undo",onAction:()=>update(d=>({...d,tasks:[...d.tasks,old]}))})};
+  const visible=items.filter(t=>filter==="All" || (filter==="Completed"?t.done:filter==="Open"?!t.done:!t.done&&t.due&&t.due<=t0));
   const addList = (e) => {
     e.preventDefault();
     const n = newList.trim();
@@ -45,8 +49,9 @@ export default function Tasks() {
           <span className="flex gap-1">{[["Today", 0], ["Tomorrow", 1], ["Next week", 7]].map(([l, n]) => <button key={l} type="button" onClick={() => setDue(addDays(today(), n))} className={`rounded-full border px-3 py-1 text-xs font-semibold ${due === addDays(today(), n) ? "border-accent bg-accent/15 text-accent" : "border-line text-dim hover:text-main"}`}>{l}</button>)}</span>
           <button className="btn">Add</button>
         </form>
-        {items.length === 0 && <p className="text-dim">Nothing here yet.</p>}
-        {items.map((t) => (
+        <div className="mb-3 flex flex-wrap gap-1">{["All","Open","Due now","Completed"].map(k=><button key={k} className={"pill "+(filter===k?"pill-on":"")} aria-pressed={filter===k} onClick={()=>show(k)}>{k}</button>)}</div>
+        {!visible.length && <p className="text-dim">No tasks in this view.</p>}
+        {visible.map((t) => (
           <div key={t.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-0">
             <input type="checkbox" checked={t.done} onChange={() => toggle(t.id)} aria-label={`Mark ${t.text} done`} className="h-4 w-4" />
             <span className={`flex-1 ${t.done ? "text-dim line-through" : ""}`}>{t.text}</span>

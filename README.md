@@ -1,20 +1,14 @@
-# SpendSense v11.0 — Free-first upgrade
-
-**Start here: [FREE_SETUP.md](FREE_SETUP.md)** — local tools, Google login and low-usage shared groups without paid subscriptions. Read the migration and signing notes before installing.
-
-Start with [release notes](RELEASE-v10.md), [verified sign-in setup](AUTH_SETUP.md), and [security controls and release gates](SECURITY.md). Previous instructions below apply where compatible. New installations create their own first administrator; no default credential is seeded.
-
-# SpendSense
+# SpendSense 11 — read START-HERE.md before running
 
 Expense tracker with login, roles, insights, calculators and admin-managed dropdown options.
-React 18, Vite 5, Tailwind CSS 3, lucide-react, tesseract.js (in-browser OCR). No backend: everything is stored in the browser (localStorage).
+React 18, Vite 5, Tailwind CSS 3, lucide-react, tesseract.js (in-browser OCR). All app records are stored locally. Google sign-in verifies identity only; no Firestore or live Split synchronization. Read START-HERE.md before upgrading.
 
 ## Run
     npm install
     npm run dev      # http://localhost:5173
     npm run build
 
-First run: create your own account with a strong password. No default account is preconfigured.
+First run uses Google sign-in. Follow START-HERE.md.
 On Windows PowerShell, if scripts are blocked: `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`.
 
 ## Finance Advisor
@@ -36,7 +30,7 @@ Renamed from FinExpenser (internal storage keys are unchanged, so existing data 
 - Dashboard: all-accounts balance, quick add by typing or voice ("Coffee 120"), category tiles, budget watch, upcoming schedules.
 - Insights: expense-flow chart with weekday totals, account filter.
 - Advisor: four instant insight buttons (daily average, month-end prediction, overspending level, saving target).
-- Scan: 25 languages, AI reading (optional, server-side), paste a bank or UPI message, digits in other scripts understood.
+- Scan: 25 languages, Pro local OCR, paste a bank or UPI message, digits in other scripts understood.
 - Settings: appearance and accent colours, app lock (PIN), hide amounts, daily reminder (Android), auto backup and restore.
 
 ## v5 changes
@@ -50,7 +44,7 @@ Renamed from FinExpenser (internal storage keys are unchanged, so existing data 
 Upload, drag and drop, paste (Ctrl+V) or take a photo of a receipt or payment screenshot. Text is read in the browser with Tesseract.js and parsed into amount, date, merchant, category and payment method (category and method are only picked from the admin-managed lists). Review and edit, then save as a transaction.
 - Download per scan: image, data (CSV), extracted text.
 - Saved receipts library (IndexedDB): view, download image or CSV, delete, download all data as CSV, back up with images (JSON), restore from backup.
-- The OCR engine and language data download from a CDN on first use, so the first scan needs internet. Accuracy depends on photo quality; always review the fields.
+- The English OCR engine is bundled; other languages require local traineddata files. No CDN is used for OCR. Accuracy depends on photo quality; always review the fields.
 - The main JSON backup in Settings does not include receipt images; use the Scan module's own backup.
 
 ## Pages
@@ -72,8 +66,11 @@ Removing an option that is still used is blocked; merge it into another option i
 - Accounting: sign-ins, option changes, transaction changes, user changes and downloads go to the activity log.
 
 ## Important
-Front-end only. Anyone with access to the browser can read or edit stored data, so this demonstrates access control but does not enforce it securely. For real security, move users, data, options and the audit log to a server that enforces roles.
+Local data warning. Anyone with access to the browser can read or edit stored data, so this demonstrates access control but does not enforce it securely. For real security, move users, data, options and the audit log to a server that enforces roles.
 Tax figures are estimates for a resident individual; verify at incometax.gov.in.
 
 ## Shared Split groups (v9.4)
-See [SHARED_GROUPS.md](SHARED_GROUPS.md) for deployment, private invitations and automatic synchronization.
+Split groups are local; share summaries manually or export CSV. See [SHARED_GROUPS.md](SHARED_GROUPS.md) for migration notes.
+
+## Private AI v12
+See ADVISOR.md for offline calculations, local chat and the optional on-device model. Cloud AI calls and Gmail import are disabled.

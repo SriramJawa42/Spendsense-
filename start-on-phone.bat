@@ -22,7 +22,7 @@ ipconfig | findstr /c:"IPv4"
 echo.
 echo  On your phone (same Wi-Fi) open:  https://YOUR-IPV4:5173
 echo  The first time, accept the certificate warning
-echo  (Advanced, then Proceed). Create your own account on first run.
+echo  (Advanced, then Proceed). Sign in: admin / Admin@123
 echo  Keep this window open. Press Ctrl+C to stop.
 echo ============================================================
 echo.

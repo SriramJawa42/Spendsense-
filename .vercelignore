@@ -1,0 +1,6 @@
+*.keystore
+google-services.json
+.env*
+android/
+node_modules/
+dist/

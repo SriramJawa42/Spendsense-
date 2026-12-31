@@ -9,7 +9,8 @@ The app signs in with Google directly. You need your own "OAuth client ID" so Go
 4. **APIs & Services, Credentials, Create credentials, OAuth client ID**:
    - Application type: **Android**
    - Package name: `app.spendsense.mobile`
-   - SHA-1 certificate fingerprint: use the fingerprint of the APK signing certificate. Obtain this from your private signing keystore.
+   - SHA-1 certificate fingerprint: `1A:80:12:81:47:D2:33:A5:95:61:15:40:FA:51:96:B6:FD:6A:53:06`
+     (this is the key stored in `android-debug.keystore`; the GitHub build prints the same value)
    - Open **Advanced settings** and turn on **Enable custom URI scheme**.
 5. Copy the Client ID (ends in `.apps.googleusercontent.com`) into `google.config.json`:
    ```
@@ -21,7 +22,7 @@ The app signs in with Google directly. You need your own "OAuth client ID" so Go
 ## Good to know
 - While the Google project is in "Testing" mode, Google signs you out every 7 days. Tap Connect again. Making it permanent needs Google's app verification, because reading Gmail is a restricted permission.
 - Gmail access is read-only.
-- Keep your signing key private. Configure the Actions secret as described in ANDROID.md. If the signing certificate changes, update your OAuth client.
+- Keep `android-debug.keystore` in the repository. If it changes, the SHA-1 changes and Google sign-in stops working.
 - Imported emails are drafts you confirm first. Bank alerts are preselected; other receipts are unticked because the amount may be wrong.
 
 ## Sign in with Google (no extra setup)

@@ -1,7 +1,6 @@
-# GitHub deployment note (v11)
-The public repository excludes the private debug signing key. To install an update over an older APK signed with the original key, the repository owner must privately set the GitHub Actions secret `ANDROID_DEBUG_KEYSTORE_BASE64` to the base64 of that original debug keystore before rebuilding. Otherwise the action uses a temporary debug signing key, and the resulting APK is suitable for fresh test installations only. Debug APKs are not production releases. Configure the public Firebase and server variables in repository Actions variables to enable verified online features.
-
 # Get SpendSense as an Android app (APK)
+Read START-HERE.md and configure Firebase before building.
+
 
 An APK has to be built with the Android toolkit, which is not available on your PC by default.
 Use one of these. Option 1 builds it for you in the cloud, free, with no Android tools to install.
@@ -34,11 +33,11 @@ npm run android:open
 In Android Studio choose Build, Build APK(s).
 
 ## What is different inside the APK
-- Scanning works offline in English (engine bundled). Other languages download a language pack once. AI reading needs your server address (Advisor settings).
+- Scanning works offline in English (engine bundled). Other languages require installed local language packs. Pro reading uses local enhancement.
 - Daily reminders work (Android notification permission is requested).
 - Exports (CSV, backups, receipt images) open the Android share sheet so you can save them to Files or WhatsApp.
 - The PDF button is hidden (Android's web view cannot print). Use CSV instead.
-- Personal data lives on that phone. Shared Split groups can sync across phones after setting up the server. See SHARED_GROUPS.md.
+- All app records, including Split groups, stay on that phone. Move records using manual backup and restore.
 - This is a debug-signed APK for your own use. It is not suitable for the Play Store.
 
 ## Voice and fingerprint (v7.1)
@@ -51,18 +50,18 @@ In Android Studio choose Build, Build APK(s).
 - Split shows the total group spend, each member's spend with a percentage bar, and a member filter (tap a name) that shows that person's total, share of the group and their own entries.
 - The dashboard has a Split card (total shared spend, your balance per group) and Split is in the main navigation.
 
-## Google sign-in and shared Split (v7.4)
+## Google sign-in and local Split
 - See GOOGLE_SETUP.md for Google sign-in and WhatsApp sharing.
 
 ## New look and smarter AI (v8)
 - New logo and app icons (rising bars with an AI sparkle), a refreshed colour theme, floating bottom bar and quick-action tiles on Home. After pulling, run `npm install` (adds the text-to-speech plugin) and rebuild the APK so the new icon is generated.
 - The bar on Home and the AI chat now do four things: answer questions about your own spending ("how much did I spend on food this month?"), calculate (EMI, SIP, FD, GST, discount, savings goal, split a bill, 50/30/20, plain sums such as "5 lakh * 2"), open the Add form from "add coffee 120", and give advice.
 - Tap the mic to speak. Turn on the speaker icon in the chat header to hear answers read aloud.
-- Everything above runs on the phone. The optional AI server (ADVISOR.md) is still used for open-ended advice when it is set up.
+- Everything above runs on the phone. The deterministic advisor runs on the phone; general model generation requires a compatible browser (see ADVISOR.md). No cloud fallback.
 
 ## Split upgrade (v9)
 - Unequal splits: equally, exact amounts, percent or shares. Rounding never loses a paisa.
 - Edit any expense, pick a category and date. Deleting is soft: tap Undo, or open Deleted at the bottom of History to restore.
 - Lock a group to freeze expenses (you can still settle up). Every change is kept in an Activity log with who made it.
 - Settle up: fewest payments, part payments, one-tap UPI pay links (add each person's UPI ID), Mark paid, share summary, and CSV export of expenses or the summary.
-- Groups are local by default. v9.4 adds optional live sync through the shared server (SHARED_GROUPS.md).
+- Groups are local only in v11.1. Manual summary sharing is available.

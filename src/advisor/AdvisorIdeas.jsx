@@ -3,7 +3,6 @@ import { ShieldCheck, Sparkles } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { useData } from "../useData";
 import { buildStats, ideas } from "./local";
-import { getConfig } from "./service";
 
 const border = { warn: "border-l-warn", ok: "border-l-ok", info: "border-l-accent" };
 
@@ -12,7 +11,7 @@ export default function AdvisorIdeas({ limit = 3 }) {
   const { can } = useAuth();
   const { data, fmt } = useData();
   const list = useMemo(() => ideas(buildStats(data), fmt).slice(0, limit), [data, fmt, limit]);
-  if (!can("ai:use") || !getConfig().enabled) return null;
+  if (!can("ai:use")) return null;
   const ask = (prompt) => window.dispatchEvent(new CustomEvent("advisor:open", { detail: { prompt } }));
   return (
     <section className="card !mb-0">

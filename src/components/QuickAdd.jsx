@@ -3,7 +3,6 @@ import { Mic, Sparkles } from "lucide-react";
 import { useData } from "../useData";
 import { useOptions } from "../options";
 import { listenOnce, speechSupported } from "../speech";
-import { normalizeDigits } from "../auth/languages";
 import { parseQuick } from "../scan/quick";
 
 // One bar for everything. "Coffee 120" opens the Add form to confirm; a question or a sum ("EMI for 5 lakh at 9% 3 years",
@@ -21,10 +20,10 @@ export default function QuickAdd({ onParsed }) {
 
   const ask = (prompt, spoken) => { setErr(""); setText(""); window.dispatchEvent(new CustomEvent("advisor:open", { detail: { prompt, spoken } })); };
   const route = (raw, spoken) => {
-    const t = normalizeDigits(raw || "").trim();
+    const t = String(raw || "").trim();
     if (!t) return;
     const isCommand = /^(please\s+)?(add|log|record|enter)\b/i.test(t);
-    if (!isCommand && (ASKY.test(t)||/[^\x00-\x7F₹]/.test(t))) return ask(t, spoken);
+    if (!isCommand && ASKY.test(t)) return ask(t, spoken);
     const q = parseQuick(isCommand ? t.replace(/^(please\s+)?(add|log|record|enter)\s+/i, "") : t, { expense: opts.expense, income: opts.income, methods: opts.methods, merchantMap: data.merchantMap || {} });
     if (!q || !(q.amount > 0)) return ask(t, spoken); // no amount: it is a question
     setErr(""); setText(""); onParsed(q);

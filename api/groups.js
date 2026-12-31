@@ -1,4 +1,3 @@
-import { required, readSession, redis, digest } from "./_lib/cloudAuth.js";
 import { limiter, clientIp } from "./_lib/common.js";
 import { handleGroup, GroupError } from "./_lib/groupSync.js";
 
@@ -22,7 +21,7 @@ const tooManyCreates = limiter(6, 30);
 export default async function groups(req, res) {
   // Bearer capabilities are in JSON bodies, never cookies or query strings.
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Headers", "content-type, x-spendsense-session");
+  res.setHeader("Access-Control-Allow-Headers", "content-type");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json");
@@ -33,17 +32,7 @@ export default async function groups(req, res) {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
     if (JSON.stringify(body || {}).length > 2000000) return send(413, { ok: false, error: "Request too large." });
     if (body?.type === "create" && tooManyCreates(clientIp(req))) return send(429, {ok:false,error:"Too many group creation requests. Try again later."});
-    const identity = required() ? await readSession(req.headers["x-spendsense-session"]) : null;
-    if (required() && !identity) return send(401,{ok:false,error:"Sign in with your verified phone or Google account to use shared groups."});
-    if(body?.type==="list"){
-      if(!identity)return send(401,{ok:false,error:"Verified sign-in is required to restore groups."});
-      const ids=await redis(["SMEMBERS","spendsense:auth:groups:"+digest(identity.uid)]);
-      const results=await Promise.allSettled((ids||[]).slice(0,100).map(async id=>({id,...await handleGroup(redisStore(),{type:"read",id},identity)})));
-      return send(200,{ok:true,groups:results.filter(x=>x.status==="fulfilled").map(x=>x.value)});
-    }
-    const result=await handleGroup(redisStore(), body, identity);
-    if(identity&&body?.id&&["create","join","read"].includes(body.type))await redis(["SADD","spendsense:auth:groups:"+digest(identity.uid),body.id]).catch(()=>{});
-    send(200,result);
+    send(200, await handleGroup(redisStore(), body));
   } catch (e) {
     send(e instanceof GroupError ? e.status : 503, { ok: false, error: e instanceof GroupError ? e.message : "Shared groups server unavailable." });
   }

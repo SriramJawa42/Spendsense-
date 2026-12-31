@@ -39,9 +39,10 @@ export default function Accounts() {
     const amount = parseFloat(tr.amount);
     if (!tr.from || !tr.to || tr.from === tr.to) return setTerr("Choose two different accounts.");
     if (!(amount > 0)) return setTerr("Enter an amount greater than zero.");
-    update((d) => ({ ...d, transfers: [...d.transfers, { id: uid(), from: tr.from, to: tr.to, amount, date: tr.date, note: tr.note.trim() }] }));
+    const transferId=uid();
+    update((d) => ({ ...d, transfers: [...d.transfers, { id: transferId, from: tr.from, to: tr.to, amount, date: tr.date, note: tr.note.trim() }] }));
     log("account.transfer", `${name(tr.from)} to ${name(tr.to)} ${fmt(amount)}`);
-    toast({ text: `Moved ${fmt(amount)} from ${name(tr.from)} to ${name(tr.to)}` }); setTr({ ...tr, amount: "", note: "" }); setTerr("");
+    toast({ actionLabel:"Undo",onAction:()=>update(d=>({...d,transfers:d.transfers.filter(t=>t.id!==transferId)})), text: `Moved ${fmt(amount)} from ${name(tr.from)} to ${name(tr.to)}` }); setTr({ ...tr, amount: "", note: "" }); setTerr("");
   };
   const month = today().slice(0, 7);
 
@@ -85,6 +86,7 @@ export default function Accounts() {
         <label className="lbl">To<select value={tr.to} onChange={(e) => setTr({ ...tr, to: e.target.value })}><option value="">Select…</option>{active.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
         <label className="lbl">Amount<input type="number" inputMode="decimal" min="0.01" step="0.01" value={tr.amount} onChange={(e) => setTr({ ...tr, amount: e.target.value })} /></label>
         <label className="lbl">Date<input type="date" value={tr.date} onChange={(e) => setTr({ ...tr, date: e.target.value })} /></label>
+        {tr.from&&tr.to&&tr.from!==tr.to&&+tr.amount>0&&<p role="status" className="rounded-xl bg-panel2 p-3 text-sm sm:col-span-4">After transfer · {name(tr.from)} {fmt(bal[tr.from]-Number(tr.amount))} · {name(tr.to)} {fmt(bal[tr.to]+Number(tr.amount))}</p>}
         <label className="lbl sm:col-span-3">Note<input maxLength={60} value={tr.note} onChange={(e) => setTr({ ...tr, note: e.target.value })} /></label>
         <div className="flex items-end"><button className="btn w-full">Transfer</button></div>
         {terr && <p role="alert" className="text-sm text-danger sm:col-span-4">{terr}</p>}

@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import {review} from "../src/advisor/review.js";
+const day=new Date(2026,11,10);
+const item={type:"expense",date:"2026-12-03",amount:100,category:"Dining"};
+const data={tasks:[{due:"2026-12-09"}],budget:2400,tx:[item,item,{...item,date:"2026-12-11"},{...item,date:"2026-11-03"}]};
+const ask=q=>review(q,data,String,day);
+assert.match(ask("monthly review"),/spending 200, net -200/);
+assert.match(ask("budget pace"),/100 per day/);
+assert.match(ask("spending forecast"),/620/);
+assert.match(ask("duplicate expenses"),/\(1\)/);
+assert.equal(data.tx.length,4);
+assert.equal(ask("show all records"),null);
+data.privacy=true;
+assert.doesNotMatch(ask("monthly review"),/200/);
+console.log("Monthly review, forecast, privacy and duplicate checks passed.");

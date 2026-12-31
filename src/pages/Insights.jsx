@@ -74,12 +74,13 @@ export default function Insights() {
       <section className="card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><div className="eyebrow">Insights</div><h2 className="text-3xl font-extrabold">{label}</h2></div>
+          <button className="ghost no-print" onClick={()=>{setMonth(today().slice(0,7));setMode("month");setAcc("");setScope("me");reset()}}>This month</button>
           <div role="tablist" className="no-print flex rounded-xl border border-line bg-panel2 p-1">
             {MODES.map(([k, l]) => <button key={k} role="tab" aria-selected={mode === k} className={`pill ${mode === k ? "pill-on" : ""}`} onClick={() => { setMode(k); reset(); }}>{l}</button>)}
           </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-          <div className="no-print flex items-center gap-1.5">
+          <div className="no-print flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
             {mode === "month" && (<>
               <button className="ghost !p-2" aria-label="Previous month" onClick={() => { setMonth(addMonths(`${month}-01`, -1).slice(0, 7)); reset(); }}><ChevronLeft size={16} /></button>
               <input type="month" aria-label="Month" className="!w-auto" value={month} onChange={(e) => { e.target.value && setMonth(e.target.value); reset(); }} />
@@ -95,9 +96,9 @@ export default function Insights() {
               <span className="text-dim">to</span>
               <input type="date" aria-label="To" className="!w-auto" value={to} onChange={(e) => setTo(e.target.value)} />
             </>)}
-            <select aria-label="Account" className="!ml-2 !w-auto" value={acc} onChange={(e) => { setAcc(e.target.value); reset(); }} disabled={!canOwn}><option value="">All accounts</option>{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+            <select aria-label="Account" className="!w-auto min-w-0" value={acc} onChange={(e) => { setAcc(e.target.value); reset(); }} disabled={!canOwn}><option value="">All accounts</option>{data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
             {canAll && (
-              <select aria-label="Whose data" className="!ml-2 !w-auto" value={scope} onChange={(e) => { setScope(e.target.value); reset(); }}>
+              <select aria-label="Whose data" className="!w-auto min-w-0" value={scope} onChange={(e) => { setScope(e.target.value); reset(); }}>
                 <option value="me">My data</option><option value="all">All users</option>
                 {users.filter((u) => u.id !== user.id).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select>

@@ -63,6 +63,7 @@ export default function Budgets() {
           <div><div className="eyebrow">Total budget</div><div className="text-xl font-extrabold">{totalBudget ? fmt(totalBudget) : "Not set"}</div></div>
           <div><div className="eyebrow">Total spent</div><div className={`text-xl font-extrabold ${totalBudget && spent > totalBudget ? "text-danger" : ""}`}>{fmt(spent)}</div></div>
         </div>
+        {totalBudget>0 && <p className="mt-3 text-center text-sm">{spent>totalBudget?"Over by ":"Remaining "}<b>{fmt(Math.abs(totalBudget-spent))}</b>{month===today().slice(0,7)&&spent<totalBudget&&" · "+fmt((totalBudget-spent)/(new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate()-new Date().getDate()+1))+" per day including today"}</p>}
         {totalBudget > 0 && <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-panel2"><div className={`h-full rounded-full ${tone((spent / totalBudget) * 100)}`} style={{ width: `${Math.min(100, (spent / totalBudget) * 100)}%` }} /></div>}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-dim">
           {edit?.key === "total" ? editor("total", symbolOf(data.currency)) : <button className="ghost" onClick={() => setEdit({ key: "total", val: String(totalBudget) })}><Pencil size={13} /> Edit total budget</button>}

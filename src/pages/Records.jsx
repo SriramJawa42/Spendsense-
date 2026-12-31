@@ -5,7 +5,6 @@ import { useData } from "../useData";
 import { useOptions } from "../options";
 import { useToast } from "../components/Toast";
 import { MonthNav, SwipeRow } from "../components/ui";
-import DuplicateReview from "../advisor/DuplicateReview";
 import AddModal from "../components/AddModal";
 import { CatIcon } from "../catStyle";
 import { accountOf } from "../accounts";
@@ -19,19 +18,19 @@ export default function Records() {
   const { opts } = useOptions();
   const toast = useToast();
   const [month, setMonth] = useState(today().slice(0, 7));
+  const [allTime,all]=useState(false);
   const [q, setQ] = useState("");
   const [type, setType] = useState("all");
   const [acc, setAcc] = useState("");
   const [cat, setCat] = useState("");
   const [filters, setFilters] = useState(false);
-  const [dups,setDups]=useState(false);
   const [modal, setModal] = useState(null);
   const accName = (x) => data.accounts.find((a) => a.id === accountOf(x, data.accounts))?.name || "";
 
   const rows = useMemo(() => data.tx
-    .filter((x) => x.date.slice(0, 7) === month && (type === "all" || x.type === type) && (!acc || accountOf(x, data.accounts) === acc) && (!cat || x.category === cat)
-      && (!q || `${x.category} ${x.note} ${x.method} ${accName(x)}`.toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => b.date.localeCompare(a.date)), [data.tx, data.accounts, month, type, acc, cat, q]); // eslint-disable-line react-hooks/exhaustive-deps
+    .filter((x) => (allTime || x.date.slice(0, 7) === month) && (type === "all" || x.type === type) && (!acc || accountOf(x, data.accounts) === acc) && (!cat || x.category === cat)
+      && (!q || `${x.amount} ${x.date} ${x.category} ${x.note} ${x.method} ${accName(x)}`.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => b.date.localeCompare(a.date)), [data.tx, data.accounts, allTime, month, type, acc, cat, q]); // eslint-disable-line react-hooks/exhaustive-deps
   const exp = sumOf(rows.filter((x) => x.type === "expense")), inc = sumOf(rows.filter((x) => x.type === "income"));
   const groups = []; rows.forEach((x) => { const g = groups[groups.length - 1]; if (g && g.d === x.date) g.rows.push(x); else groups.push({ d: x.date, rows: [x] }); });
   const allCats = [...new Set([...opts.expense, ...opts.income])];
@@ -47,7 +46,7 @@ export default function Records() {
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div><div className="eyebrow">Records</div><h2 className="text-2xl font-extrabold">Money manager</h2></div>
-        <div className="flex flex-wrap gap-2"><button className="ghost" onClick={()=>setDups(true)}>Review duplicates</button><MonthNav month={month} setMonth={setMonth} /></div>
+        {allTime?<span className="text-sm text-accent">All months</span>:<MonthNav month={month} setMonth={setMonth} />}
       </div>
       <section className="card !p-0">
         <div className="grid grid-cols-3 divide-x divide-line text-center">
@@ -57,9 +56,12 @@ export default function Records() {
         </div>
       </section>
       <div className="mb-3 flex items-center gap-2">
-        <label className="relative flex-1"><Search size={16} className="absolute left-3 top-2.5 text-dim" /><input type="search" placeholder="Search records" aria-label="Search records" className="!rounded-full !pl-9" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        <label className="relative flex-1"><Search size={16} className="absolute left-3 top-2.5 text-dim" /><input type="search" placeholder="Amount, note or date" aria-label="Search records" className="!rounded-full !pl-9" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <button className={`ghost !rounded-full ${active ? "border-accent text-accent" : ""}`} onClick={() => setFilters(!filters)} aria-expanded={filters}><SlidersHorizontal size={15} /> Filter{active ? ` (${active})` : ""}</button>
       </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm"><button className="ghost" aria-pressed={allTime} onClick={()=>all(!allTime)}>{allTime?"All months · show one month":"Search all months"}</button>
+      <span className="text-dim">{rows.length} results</span>
+      {(active>0 || q || allTime)&&<button className="ml-auto font-bold text-accent" onClick={()=>{all(false);setQ("");setType("all");setAcc("");setCat("");setFilters(false)}}>Clear filters</button>}</div>
       {filters && (
         <div className="card grid gap-3 sm:grid-cols-3">
           <label className="lbl">Type<select value={type} onChange={(e) => setType(e.target.value)}><option value="all">All</option><option value="expense">Expenses</option><option value="income">Income</option></select></label>
@@ -67,7 +69,7 @@ export default function Records() {
           <label className="lbl">Category<select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{allCats.map((c) => <option key={c}>{c}</option>)}</select></label>
         </div>
       )}
-      {groups.length === 0 && <p className="card text-center text-dim">No records for this month. Tap + to add one.</p>}
+      {groups.length === 0 && <p className="card text-center text-dim">{q||active||allTime?"No matches. Clear filters or try another search.":"No records this month. Tap + to add one."}</p>}
       {groups.map((g) => (
         <section key={g.d} className="card !p-0 overflow-hidden">
           <div className="flex items-center justify-between border-b border-line bg-panel2/50 px-4 py-2 text-sm font-semibold"><span>{dayTitle(g.d)}</span><span className="text-dim">{fmt(sumOf(g.rows.filter((x) => x.type === "expense")))}</span></div>
@@ -84,7 +86,6 @@ export default function Records() {
         </section>
       ))}
       <p className="text-center text-xs text-dim">Tap a record to edit it. Swipe left or right to delete.</p>
-      {dups&&<DuplicateReview onClose={()=>setDups(false)}/>}
       {modal && <AddModal tx={modal} onClose={() => setModal(null)} />}
     </>
   );

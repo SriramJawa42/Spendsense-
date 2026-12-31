@@ -90,53 +90,42 @@ function apply(g, a, by) {
     default: bad("Unknown action.");
   }
 }
-export async function handleGroup(store, b, identity = null) {
+export async function handleGroup(store, b) {
   if (!b || !idOk(b.id)) bad("Invalid group ID.");
   if (b.type === "create") {
     if (!tokenOk(b.token)) bad("Invalid credential.");
     const existing = await store.get(b.id);
     if (existing) {
       const r = JSON.parse(existing);
-      if (r.owner === r.people.find(p => p.token === hash(b.token) && (!identity || p.uid === identity.uid))?.name) return view(r, r.owner);
+      if (r.owner === r.people.find(p => p.token === hash(b.token))?.name) return view(r, r.owner);
       bad("Group ID already in use.", 409);
     }
     const group = initial(b.group), owner = member(group, b.me);
-    const r = { revision: 1, group, owner, people: [{ name: owner, token: hash(b.token), ...(identity ? {uid:identity.uid} : {}) }], invites: [] };
+    const r = { revision: 1, group, owner, people: [{ name: owner, token: hash(b.token) }], invites: [] };
     if (!(await store.cas(b.id, null, JSON.stringify(r)))) bad("Group already exists. Try again.", 409);
     return view(r, owner);
   }
-  if (!tokenOk(b.token) && !identity) bad("Invalid credential.", 401);
-  if (b.type==="join"&&!tokenOk(b.token)) bad("Invalid credential.",401);
+  if (!tokenOk(b.token)) bad("Invalid credential.", 401);
   const raw = await store.get(b.id);
   if (!raw) bad("Group unavailable.", 404);
-  const r = JSON.parse(raw), token = tokenOk(b.token)?hash(b.token):null;
-  const person = (token&&r.people.find(p => p.token === token)) || (identity&&b.type!=="join"&&r.people.find(p=>p.uid===identity.uid));
+  const r = JSON.parse(raw), token = hash(b.token);
+  const person = r.people.find(p => p.token === token);
   const save = async (change = true) => {
     if (change) r.revision++;
     if (!(await store.cas(b.id, raw, JSON.stringify(r)))) bad("Another member just updated the group. Refresh and try again.", 409);
   };
   if (b.type === "join") {
-    if (person) { if(identity && person.uid && person.uid!==identity.uid) bad("Access denied.",403); if(identity && !person.uid){person.uid=identity.uid;await save(false);} return view(r, person.name); } // safe retry after a dropped response
+    if (person) return view(r, person.name); // safe retry after a dropped response
     const invite = r.invites.find(i => tokenOk(b.invite) && i.token === hash(b.invite) && i.expires > Date.now());
     if (!invite) bad("Invitation invalid, used or expired.", 403);
     r.people = r.people.filter(p => p.name !== invite.name);
-    if(identity && r.people.some(p=>p.uid===identity.uid)) bad("This account already joined the group.",409);
-    r.people.push({ name: invite.name, token, ...(identity ? {uid:identity.uid} : {}) });
+    r.people.push({ name: invite.name, token });
     r.invites = r.invites.filter(i => i.name !== invite.name);
     await save(false);
     return view(r, invite.name);
   }
   if (!person) bad("Access denied. Ask the group creator for a new invitation.", 403);
-  if(identity && person.uid && person.uid!==identity.uid) bad("Access denied.",403);
-  if(identity && !person.uid){person.uid=identity.uid;await save(false);if(b.type!=="read")bad("Account linked. Refresh and try again.",409);}
   if (b.type === "read") return view(r, person.name);
-  if (b.type === "revoke") {
-    if(person.name!==r.owner||b.member===r.owner)bad("Only the creator can remove member access.",403);
-    member(r.group,b.member);
-    r.people=r.people.filter(p=>p.name!==b.member);r.invites=r.invites.filter(i=>i.name!==b.member);
-    r.group.log=[...(r.group.log||[]),{id:secret().slice(0,16),at:Date.now(),by:person.name,text:"removed app access for "+b.member}].slice(-200);
-    await save();return view(r,person.name);
-  }
   if (b.type === "invite") {
     if (person.name !== r.owner || b.member === r.owner) bad("Only the group creator can invite friends.", 403);
     member(r.group, b.member);
@@ -147,8 +136,6 @@ export async function handleGroup(store, b, identity = null) {
     return { ...view(r, person.name), invite: `${b.id}.${invite}` };
   }
   if (b.type !== "mutate") bad("Unknown request.");
-  if(["lock","member","whatsapp"].includes(b.action?.type)&&person.name!==r.owner)bad("Only the group creator can manage group settings.",403);
-  if(["phone","upi"].includes(b.action?.type)&&b.action.member!==person.name&&person.name!==r.owner)bad("Only the member or group creator can change these details.",403);
   if (r.revision !== b.revision) bad("Another member updated this group. Refresh and try again.", 409);
   try { r.group = apply(r.group, b.action, person.name); }
   catch (e) { if (e instanceof GroupError) throw e; bad(e.message || "Change rejected."); }
@@ -156,5 +143,5 @@ export async function handleGroup(store, b, identity = null) {
   return view(r, person.name);
 }
 function view(r, name) {
-  return { ok: true, group: r.group, revision: r.revision, me: name, admin: name === r.owner, joined:r.people.map(p=>p.name) };
+  return { ok: true, group: r.group, revision: r.revision, me: name, admin: name === r.owner };
 }

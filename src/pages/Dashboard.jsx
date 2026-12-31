@@ -103,12 +103,13 @@ export default function Dashboard() {
 
       <QuickAdd onParsed={(p) => setModal({ prefill: p })} />
 
-      <div className="no-print mb-4 grid grid-cols-5 gap-2" role="group" aria-label="Quick actions">
-        {[["Ask AI", Sparkles, () => window.dispatchEvent(new CustomEvent("advisor:open")), "from-violet-500 to-indigo-500"], ...actions.slice(0, 4).map((x, i) => [...x, ["from-rose-500 to-orange-400", "from-sky-500 to-cyan-400", "from-amber-500 to-yellow-400", "from-emerald-500 to-teal-400"][i]])].map(([label, Icon, fn, grad]) => (
+      <div className="no-print mb-4 grid grid-cols-3 gap-2 sm:grid-cols-6" role="group" aria-label="Quick actions">
+        {[["Ask AI", Sparkles, () => window.dispatchEvent(new CustomEvent("advisor:open")), "from-violet-500 to-indigo-500"], ...actions.map((x, i) => [...x, ["from-rose-500 to-orange-400", "from-sky-500 to-cyan-400", "from-amber-500 to-yellow-400", "from-emerald-500 to-teal-400"][i]])].map(([label, Icon, fn, grad]) => (
           <button key={label} onClick={fn} className="tile"><span className={`grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br ${grad} text-white shadow-lg`}><Icon size={18} /></span><span className="leading-tight">{label}</span></button>
         ))}
       </div>
 
+      <div className="mb-4 flex flex-wrap gap-2"><a className="ghost" href="#loan">Loan & EMI</a><a className="ghost" href="#budgets">Budgets</a><a className="ghost" href="#scheduled">Upcoming bills</a></div>
       {data.tx.length === 0 && (
         <section className="card border-accent/40 bg-gradient-to-br from-accent/10 to-transparent">
           <div className="flex flex-wrap items-center justify-between gap-3">

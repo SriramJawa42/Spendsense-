@@ -26,6 +26,6 @@ export function educational(q){
  if(/\b(?:what (?:is|are)|meaning|define|explain|difference|how does|how .* work)\b/.test(t)){const p=concepts.find(([m])=>m.test(t));if(p)return p[1];}
  if(/\b(?:emi|loan calculator)\b/.test(t)&&/\d/.test(t))return "To estimate EMI, enter the principal, annual interest rate and tenure. Example: EMI 5 lakh at 9% for 3 years.";
  if(/\b(?:sip|fd|rd|deposit|compound interest)\b/.test(t)&&/\d/.test(t))return "Please give an amount, annual rate and tenure. Example: SIP 5000 monthly 10% for 10 years.";
- if(/\b(?:equation|calculus|integral|derivative|matrix|matrices|geometry|algebra|trigonometry|math|mathematics)\b/.test(t))return "I can evaluate numeric expressions, powers, roots, logs, trig, combinations, statistics, unit conversions and simple linear or quadratic equations offline. Examples: sqrt(144), sind(30), ncr(10,3), solve 2x+5=17. For other symbolic or multivariable problems a connected AI server is needed.";
+ if(/\b(?:equation|calculus|integral|derivative|matrix|matrices|geometry|algebra|trigonometry|math|mathematics)\b/.test(t))return "I can evaluate numeric expressions, powers, roots, logs, trig, combinations, statistics, unit conversions and simple linear or quadratic equations offline. Examples: sqrt(144), sind(30), ncr(10,3), solve 2x+5=17. For matrix operations try determinant [[1,2],[3,4]]. A supported installed on-device language model can explain additional topics; no cloud fallback.";
  return null;
 }

@@ -9,7 +9,7 @@ export function cors(req, res) {
   if (origin && allowed.has(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Headers", "content-type, x-advisor-code, x-spendsense-session");
+    res.setHeader("Access-Control-Allow-Headers", "content-type, x-advisor-code");
     res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   }
 }

@@ -1,3 +1,4 @@
+import { repayment } from "../loan.js";
 import { newRegime, oldRegime } from "./taxEstimate.js";
 import { math } from "./math.js";
 // On-device calculator for the advisor. Understands plain sentences ("EMI for 5 lakh at 9% for 3 years",
@@ -26,10 +27,9 @@ const tenureMonths = (g) => (g.years != null ? g.years * 12 : g.months != null ?
 const card = (title, rows, note) => ({ title, rows, note: note || "" });
 
 function emi(P, annual, n, fmt) {
-  const r = annual / 1200;
-  const e = r === 0 ? P / n : (P * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
-  const total = e * n;
-  return card("Loan EMI", [["Monthly EMI", fmt(e)], ["Total interest", fmt(total - P)], ["Total payment", fmt(total)], ["Loan", `${fmt(P)} at ${annual}% for ${n % 12 === 0 ? `${n / 12} yr` : `${n} mo`}`]], "Tip: paying even one extra EMI a year can cut the tenure noticeably.");
+  const r=repayment(P, annual, n);
+  if(!r)return card("Loan EMI",[["Check inputs","Principal must be positive, rate 0–100%, term 1–600 whole months."]]);
+  return card("Loan EMI",[["Monthly EMI",fmt(r.emi)],["Total interest",fmt(r.interest)],["Total payment",fmt(r.total)],["Loan",`${fmt(P)} at ${annual}% for ${n} months`]],"Fixed-rate reducing balance, monthly payments and no fees.");
 }
 function sip(P, annual, years, fmt) {
   const i = annual / 1200, n = years * 12;
@@ -111,14 +111,15 @@ export function calculate(question, fmt, ans) {
   if (/\b(profit|loss|margin|markup)\b/.test(low) && A > 0 && B >= 0 && /\b(cost|bought|buy|purchase)\b.*\b(sell|selling|sold|revenue)\b/.test(low))
     return card("Profit and margin", [["Cost",fmt(A)],["Revenue",fmt(B)],["Profit / loss",fmt(B-A)],["Margin",B?plain((B-A)/B*100)+"%":"Undefined"],["Markup",plain((B-A)/A*100)+"%"]]);
   if (/\b(?:rd|recurring deposit)\b/.test(low) && A > 0 && months > 0 && months <= 1200) {
-    const rate = g.rate ?? 7, n = Math.round(months), invested = A*n;
+    if(g.rate==null)return card("Recurring deposit",[["Rate needed","Enter an annual interest rate, for example 7%."]]);
+    const rate = g.rate, n = Math.round(months), invested = A*n;
     let fv = 0; for(let k=1;k<=n;k++)fv += A*(1+rate/400)**(4*(n-k+1)/12);
     return withAssumption(card("Recurring deposit", [["Total deposited",fmt(invested)],["Interest earned",fmt(fv-invested)],["Maturity value",fmt(fv)],["Annual rate",rate+"%"]],"Maturity is an estimate."),g.rate==null);
   }
   if (/\b(emi|loan|mortgage)\b/.test(low) && A > 0 && g.rate != null && months > 0 && months <= 1200 && extra) {
-    const n=Math.max(1,Math.round(months)), r=g.rate/1200, em=r===0?A/n:A*r*(1+r)**n/((1+r)**n-1), add=num(extra[1],extra[2]);
-    let bal=A, ix=0, paid=0; while(bal>0.005&&paid<1200){const interest=bal*r;ix+=interest;bal-=Math.min(bal,em+add-interest);paid++;}
-    return card("Loan prepayment estimate", [["Monthly EMI",fmt(em)],["Extra per month",fmt(add)],["New tenure",paid+" months"],["Interest saved",fmt(Math.max(0,em*n-A-ix))],["Total payable",fmt(A+ix)]],"Assumes fixed interest and no prepayment penalties.");
+    const n=Math.round(months), add=num(extra[1],extra[2]), original=repayment(A,g.rate,n), changed=repayment(A,g.rate,n,add);
+    if(!original||!changed)return card("Loan prepayment estimate",[["Check inputs","Use a positive amount, 0–100% annual rate and 1–600 months."]]);
+    return card("Loan prepayment estimate", [["Monthly EMI",fmt(original.emi)],["Extra per month",fmt(add)],["New tenure",changed.months+" months"],["Interest saved",fmt(Math.max(0,original.interest-changed.interest))],["Total payable",fmt(changed.total)]],"Assumes fixed interest and no prepayment penalties.");
   }
   // loans
   if (/\b(emi|loan|mortgage)\b/.test(low) && A > 0 && g.rate != null && months > 0 && months <= 1200) return emi(A, g.rate, Math.max(1,Math.round(months)), fmt);
@@ -128,14 +129,15 @@ export function calculate(question, fmt, ans) {
   }
   // SIP with annual step-up
   if (/\bsip\b/.test(low) && A > 0 && months > 0 && months <= 1200 && step) {
-    const rate=g.rate??12, n=Math.round(months);let bal=0,inv=0,deposit=A;
+    if(g.rate==null)return card("Step-up SIP",[["Rate needed","Enter an assumed annual return."]]);
+    const rate=g.rate, n=Math.round(months);let bal=0,inv=0,deposit=A;
     for(let m=0;m<n;m++){if(m&&m%12===0)deposit*=1+Number(step[1])/100;inv+=deposit;bal=(bal+deposit)*(1+rate/1200);}
     if(!Number.isFinite(bal))return card("SIP estimate",[["Result","Amount outside supported range."]]);
     return withAssumption(card("Step-up SIP",[["Total invested",fmt(inv)],["Estimated gains",fmt(bal-inv)],["Estimated value",fmt(bal)],["Annual step-up",step[1]+"%"],["Assumed return",rate+"%"]],"Returns are hypothetical."),g.rate==null);
   }
   // SIP
   if (/\b(sip|systematic|monthly invest\w*|invest\w*\s+(?:monthly|every month|per month|a month|each month))\b/.test(low) && A && (g.years || g.months)) {
-    return withAssumption(sip(A, g.rate ?? 12, g.years ?? g.months / 12, fmt), g.rate == null);
+    return g.rate==null?card("SIP estimate",[["Rate needed","Enter an assumed annual return; actual returns can vary."]]):sip(A,g.rate,g.years??g.months/12,fmt);
   }
   // simple interest
   if (/\bsimple interest\b/.test(low) && A && g.rate != null && (g.years || g.months)) {
@@ -145,7 +147,7 @@ export function calculate(question, fmt, ans) {
   // compound / FD / lump sum
   if (/\b(fd|fixed deposit|compound\w*|lump\s?sum|maturity|invest\w*|deposit|grow)\b/.test(low) && A && (g.years || g.months)) {
     const y = g.years ?? g.months / 12, fd = /\b(fd|fixed deposit|deposit)\b/.test(low);
-    return withAssumption(lump(A, g.rate ?? (fd ? 7 : 12), y, fd ? 4 : 1, fmt, fd ? "Fixed deposit" : "Lump-sum growth"), g.rate == null);
+    return g.rate==null?card("Growth estimate",[["Rate needed","Enter an annual interest or return assumption."]]):lump(A,g.rate,y,fd?4:1,fmt,fd?"Fixed deposit":"Lump-sum growth");
   }
   const ar = math(q, ans);
   if (ar) return ar;

@@ -7,15 +7,15 @@ import { hashPassword, newSalt } from "../auth/crypto";
 const KEY = "finexpenser:lock";
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } };
 export const lockEnabled = () => !!read();
-export async function setPin(pin) { const salt = newSalt(); localStorage.setItem(KEY, JSON.stringify({ salt, hash: await hashPassword(pin, salt,600000),iterations:600000 })); }
+export async function setPin(pin) { const salt = newSalt(); localStorage.setItem(KEY, JSON.stringify({ salt, hash: await hashPassword(pin, salt) })); }
 export const clearPin = () => { try { localStorage.removeItem(KEY); } catch { /* ignore */ } };
-export async function verifyPin(pin) { const v = read(); return !v || (await hashPassword(pin, v.salt,v.iterations||120000)) === v.hash; }
+export async function verifyPin(pin) { const v = read(); return !v || (await hashPassword(pin, v.salt)) === v.hash; }
 
 export function LockScreen({ onUnlock, onForgot }) {
   const [pin, setPin2] = useState("");
   const [err, setErr] = useState("");
-  const [tries, setTries] = useState(()=>Number(localStorage.getItem(KEY+":tries")||0));
-  const [wait, setWait] = useState(()=>Math.max(0,Math.ceil((Number(localStorage.getItem(KEY+":until")||0)-Date.now())/1000)));
+  const [tries, setTries] = useState(0);
+  const [wait, setWait] = useState(0);
   const { user } = useAuth();
   const [bio, setBio] = useState(false);
   const finger = async () => { const r = await bioVerify(user.id, "Unlock SpendSense"); if (r.ok) onUnlock(); else if (r.error !== "cancelled") setErr(r.error); };
@@ -25,9 +25,9 @@ export function LockScreen({ onUnlock, onForgot }) {
   const submit = async (e) => {
     e.preventDefault();
     if (wait > 0) return;
-    if (await verifyPin(pin)) {localStorage.removeItem(KEY+":tries");localStorage.removeItem(KEY+":until");return onUnlock();}
-    const n = tries + 1; setTries(n); localStorage.setItem(KEY+":tries",String(n)); setPin2("");
-    if (n >= 5) { setWait(300); setTries(0);localStorage.setItem(KEY+":until",String(Date.now()+300000));localStorage.removeItem(KEY+":tries"); setErr("Too many wrong PINs. Wait 5 minutes."); } else setErr("Wrong PIN.");
+    if (await verifyPin(pin)) return onUnlock();
+    const n = tries + 1; setTries(n); setPin2("");
+    if (n >= 5) { setWait(30); setTries(0); setErr("Too many wrong PINs. Wait 30 seconds."); } else setErr("Wrong PIN.");
   };
   return (
     <div role="dialog" aria-modal="true" aria-label="App locked" className="fixed inset-0 z-[100] grid place-items-center bg-app p-6">

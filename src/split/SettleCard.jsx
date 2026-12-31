@@ -3,7 +3,7 @@ import { Download, MessageCircle, Share2 } from "lucide-react";
 import { upiLink, validVpa } from "../splitMath";
 
 // Who owes whom, the fewest payments to settle, UPI pay links, WhatsApp reminders and per-person UPI IDs.
-export default function SettleCard({ g, net, plan, fmt, onPaid, onUpi, onShare, onWhatsApp, onRemind, onCsv }) {
+export default function SettleCard({ g, currency, net, plan, fmt, onPaid, onUpi, onShare, onWhatsApp, onRemind, onCsv }) {
   const [amts, setAmts] = useState({});
   const [edit, setEdit] = useState(false);
   const upi = g.upi || {};
@@ -20,18 +20,19 @@ export default function SettleCard({ g, net, plan, fmt, onPaid, onUpi, onShare, 
         <div className="mt-3 border-t border-line pt-3">
           <h4 className="mb-2 text-sm font-semibold">Settle up · {plan.length} payment{plan.length > 1 ? "s" : ""}</h4>
           {plan.map((s, i) => {
-            const key = `${s.from}>${s.to}`, val = amts[key] ?? String(s.amount), pay = Math.min(s.amount, Math.max(0, parseFloat(val) || 0));
+            const key = `${s.from}>${s.to}`, val = amts[key] ?? String(s.amount), pay = Number(val)>0 && Number(val)<=s.amount && Math.abs(Number(val)*100-Math.round(Number(val)*100))<1e-7 ? Number(val) : 0;
             const vpa = upi[s.to];
             return (
               <div key={key} className="grid gap-1.5 border-b border-line py-2 last:border-0">
                 <div className="text-sm"><b>{s.from}</b> pays <b>{s.to}</b> <span className="font-bold">{fmt(s.amount)}</span></div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <input aria-label={`Amount ${s.from} pays ${s.to}`} type="number" inputMode="decimal" min="0" step="0.01" max={s.amount} value={val} onChange={(e) => setAmts({ ...amts, [key]: e.target.value })} className="!w-28 !py-1 text-right" />
-                  {vpa && validVpa(vpa) && pay > 0 && <a className="btn !py-1.5 text-center" href={upiLink({ vpa, name: s.to, amount: pay, note: `${g.name} settle up` })}>Pay via UPI</a>}
-                  <button className="ghost" disabled={!(pay > 0)} onClick={() => { onPaid({ from: s.from, to: s.to, amount: Math.round(pay * 100) / 100 }); setAmts({ ...amts, [key]: undefined }); }}>Mark paid</button>
+                  {currency==="INR" && vpa && validVpa(vpa) && pay > 0 && <a className="btn !py-1.5 text-center" href={upiLink({ vpa, name: s.to, amount: pay, note: `${g.name} settle up` })}>Pay via UPI</a>}
+                  <button className="ghost" disabled={!(pay > 0)} onClick={() => { if(!window.confirm("Record "+fmt(pay)+" paid by "+s.from+" to "+s.to+"? This only updates the group ledger."))return; onPaid({ from: s.from, to: s.to, amount: Math.round(pay * 100) / 100 }); setAmts({ ...amts, [key]: undefined }); }}>Mark paid</button>
                   <button className="ghost" onClick={() => onRemind(s)}><MessageCircle size={14} /> Remind</button>
                 </div>
-                {!vpa && <button className="justify-self-start text-xs font-bold text-accent" onClick={() => setEdit(true)}>Add {s.to}'s UPI ID for one-tap payment</button>}
+                <p role="status" className={pay?"text-xs text-dim":"text-xs text-danger"}>{pay?"Remaining on this payment · "+fmt(s.amount-pay):"Enter up to "+fmt(s.amount)+" with at most two decimals."}</p>
+                {currency==="INR" && !vpa && <button className="justify-self-start text-xs font-bold text-accent" onClick={() => setEdit(true)}>Add {s.to}'s UPI ID for one-tap payment</button>}
               </div>
             );
           })}

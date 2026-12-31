@@ -9,7 +9,7 @@ public/ocr
 android
 !.env.example
 .tmp-*
+google-services.json
 
-# Private signing material
-*.keystore
-*.jks
+.vercel
+.env*

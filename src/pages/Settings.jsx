@@ -11,11 +11,8 @@ import { ACCENTS, useTheme } from "../theme";
 import { Switch } from "../components/ui";
 import { clearPin, lockEnabled, setPin } from "../components/AppLock";
 import { LANGS, getScanLang, setScanLang } from "../scan/langs";
-import { GmailPanel } from "../gmail/GmailPanel";
 import { bioAvailable } from "../auth/biometric";
-import { configured, googleIdentity } from "../gmail/google";
-import Modal from "../components/Modal";
-import {encryptBackup,decryptBackup} from "../auth/encryptedBackup";
+import { googleReady } from "../auth/provider";
 import Profile from "./Profile";
 import Users from "./Users";
 import Audit from "./Audit";
@@ -43,7 +40,7 @@ function Row({ icon: Icon, title, sub, right, onClick, href }) {
 
 /* ---------- General ---------- */
 function General({ openTab }) {
-  const { user, logout, log, updateProfile, enableFingerprint, disableFingerprint, bioEnabled, linkGoogle, unlinkGoogle } = useAuth();
+  const { user, logout, log, updateProfile, enableFingerprint, disableFingerprint, bioEnabled, linkGoogle } = useAuth();
   const { data, update } = useData();
   const { theme, setTheme, accent, setAccent } = useTheme();
   const [name, setName] = useState(user.name);
@@ -51,9 +48,7 @@ function General({ openTab }) {
   const [lockOn, setLockOn] = useState(lockEnabled());
   const [pinForm, setPinForm] = useState(null);
   const [lang, setLang] = useState(getScanLang());
-  const [secureBox,setSecureBox]=useState(null),[backupPass,setBackupPass]=useState(""),[backupAgain,setBackupAgain]=useState(""),[secureBusy,setSecureBusy]=useState(false),[secureError,setSecureError]=useState("");
   const [confirmRestore, setConfirmRestore] = useState(false);
-  const [gmailOpen, setGmailOpen] = useState(false);
   const [fpOn, setFpOn] = useState(() => bioEnabled(user.id));
   const [fpOk, setFpOk] = useState(true);
   useEffect(() => { bioAvailable().then(setFpOk); }, []);
@@ -62,10 +57,9 @@ function General({ openTab }) {
     const r = await enableFingerprint();
     if (r.ok) { setFpOn(true); say("Fingerprint sign-in is on. Use it on the sign-in screen and to unlock the app."); } else if (r.error !== "cancelled") say(r.error, false);
   };
-  const googleOk = isNative() && configured();
+  const googleOk = googleReady;
   const toggleGoogle = async () => {
-    if (user.googleEmail) { unlinkGoogle(); return say("Google sign-in removed. Your password still works."); }
-    try { const r = linkGoogle(await googleIdentity()); if (r.ok) say("Google linked. Use Continue with Google on the sign-in screen."); else say(r.error, false); }
+    try { const r = await linkGoogle(); if (r.ok) say("Google linked. Use Continue with Google on the sign-in screen."); else say(r.error, false); }
     catch (e) { say(e?.message || "Google sign-in failed.", false); }
   };
   const [accOpen, setAccOpen] = useState(!!user.mustChange);
@@ -107,14 +101,7 @@ function General({ openTab }) {
       return say(`${items.length} imported${skipped ? `, ${skipped} skipped (check date, type and amount)` : ""}.`);
     }
     try {
-      const j=JSON.parse(text);
-      if(j.format==="spendsense-encrypted-v1"){setSecureBox(j);setBackupPass("");setBackupAgain("");setSecureError("");return;}
-      restoreJson(j);
-    } catch { say("That file isn't a valid SpendSense backup.", false); }
-  };
-  const restoreJson = j => {
-    try {
-      const src = j.data || j;
+      const j = JSON.parse(text), src = j.data || j;
       if (!Array.isArray(src.tx)) throw new Error("shape");
       let added = 0;
       update((d) => {
@@ -129,16 +116,6 @@ function General({ openTab }) {
     } catch { say("That file isn't a valid SpendSense backup.", false); }
   };
 
-  const closeSecure=()=>{if(!secureBusy){setSecureBox(null);setBackupPass("");setBackupAgain("");setSecureError("");}};
-  const submitSecure=async e=>{e.preventDefault();setSecureBusy(true);setSecureError("");try{
-      if(secureBox==="export"){
-        if(backupPass!==backupAgain)throw new Error("Passphrases do not match.");
-        const box=await encryptBackup({app:"finexpenser",version:10,exportedAt:new Date().toISOString(),data},backupPass);
-        await downloadFile(`spendsense-encrypted-${today()}.json`,JSON.stringify(box),"application/json");
-        log("data.backup_encrypted","Encrypted export created");say("Encrypted backup exported.");
-      }else{const j=await decryptBackup(secureBox,backupPass);restoreJson(j);}
-      setSecureBox(null);setBackupPass("");setBackupAgain("");
-    }catch(e){setSecureError(e.message||"Backup failed.");}finally{setSecureBusy(false);}};
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-4"><div className="eyebrow">Settings</div><h2 className="text-2xl font-extrabold">Preferences & data</h2><p className="text-sm text-dim">{user.email || user.username}</p></div>
@@ -163,6 +140,7 @@ function General({ openTab }) {
       </Section>
 
       <Section title="Security">
+        <Row icon={Lock} title="Sign-in account" sub={user.googleEmail || user.phone} />
         <Row icon={Lock} title="App lock" sub="Ask for a PIN when you come back to the app" right={<Switch checked={lockOn} onChange={toggleLock} label="App lock" />} />
         {pinForm && (
           <form onSubmit={savePin} className="grid gap-3 border-b border-line bg-panel2/40 p-4 sm:grid-cols-3">
@@ -171,13 +149,12 @@ function General({ openTab }) {
             <div className="flex items-end gap-2"><button className="btn">Set PIN</button><button type="button" className="ghost" onClick={() => setPinForm(null)}>Cancel</button></div>
           </form>
         )}
-        {googleOk && <Row icon={LogIn} title="Google sign-in" sub={user.googleEmail ? `Linked: ${user.googleEmail}` : "Sign in with your Google account"} right={<button className="ghost" onClick={toggleGoogle}>{user.googleEmail ? "Remove" : "Link"}</button>} />}
+        {googleOk && <Row icon={LogIn} title="Google sign-in" sub={user.googleSub ? `Linked: ${user.googleEmail}` : "Sign in with your Google account"} right={user.googleSub ? <span className="text-sm text-ok">Primary</span> : <button className="ghost" onClick={toggleGoogle}>{user.googleSub ? "Remove" : "Link"}</button>} />}
         <Row icon={Fingerprint} title="Fingerprint sign-in" sub={fpOk ? "Sign in and unlock with your fingerprint" : "No fingerprint set up on this device"} right={<Switch checked={fpOn} onChange={toggleFp} label="Fingerprint sign-in" />} />
         <Row icon={Eye} title="Hide amounts" sub="Show •••• instead of money values everywhere" right={<Switch checked={!!data.privacy} onChange={(v) => update((d) => ({ ...d, privacy: v }))} label="Hide amounts" />} />
       </Section>
 
       <Section title="Integrations">
-        <Row icon={Mail} title="Gmail import" sub={isNative() ? "Import bank and receipt emails" : "Available in the Android app"} onClick={isNative() ? () => setGmailOpen(true) : () => say("Gmail import sync works in the Android app.", false)} />
       </Section>
 
       <Section title="Notifications">
@@ -188,13 +165,12 @@ function General({ openTab }) {
       <Section title="Backup & restore">
         <Row icon={Database} title="Auto backup" sub={auto ? `Last copy: ${new Date(auto.at).toLocaleString()}` : "Keeps a rolling copy on this device"} right={<Switch checked={!!data.autoBackup} onChange={toggleAuto} label="Auto backup" />} />
         <div className="flex flex-wrap gap-2 p-4">
-          <button className="btn" onClick={()=>{setSecureBox("export");setBackupPass("");setBackupAgain("");setSecureError("");}}><Lock className="inline" size={14}/> Encrypted backup</button>
-          <button className="ghost" onClick={()=>{if(window.confirm("An unencrypted export contains private financial records. Continue?"))backup();}}><Download size={14} /> Plain JSON</button>
+          <button className="ghost" onClick={backup}><Download size={14} /> Export backup</button>
           <button className="ghost" onClick={() => fileRef.current.click()}><Upload size={14} /> Import file (JSON / CSV)</button>
           <button className="ghost" disabled={!auto} onClick={restoreAuto}>{confirmRestore ? "Tap again to confirm" : "Restore from auto backup"}</button>
           <input ref={fileRef} type="file" accept=".json,.csv,application/json,text/csv" className="hidden" aria-label="Import file" onChange={importFile} />
         </div>
-        <p className="px-4 pb-4 text-xs text-dim">Personal data stays on this device. Encrypted exports protect the backup file; keep the passphrase safe. Shared groups sync to your SpendSense server. Receipt images have a separate backup on Scan.</p>
+        <p className="px-4 pb-4 text-xs text-dim">Personal records and split groups stay on this device. Google is used for sign-in. Export a backup to move records to another device. Receipt images have their own backup on the Scan page.</p>
       </Section>
 
       <Section title="Sample data">
@@ -202,8 +178,6 @@ function General({ openTab }) {
           <div className="mt-3">{hasDemo ? <button className="ghost" onClick={removeDemo}><Trash2 size={14} /> Remove sample data</button> : <button className="btn inline-flex items-center gap-1.5" onClick={loadDemo}><Sparkles size={14} /> Load sample data</button>}</div></div>
       </Section>
 
-      {secureBox&&<Modal title={secureBox==="export"?"Create encrypted backup":"Unlock encrypted backup"} onClose={closeSecure}><form className="grid gap-3" onSubmit={submitSecure}><p className="text-sm text-dim">Use a unique passphrase of at least 15 characters. The passphrase is not saved or recoverable.</p><label className="lbl">Passphrase<input type="password" required value={backupPass} onChange={e=>setBackupPass(e.target.value)} autoComplete="off"/></label>{secureBox==="export"&&<label className="lbl">Repeat passphrase<input type="password" required value={backupAgain} onChange={e=>setBackupAgain(e.target.value)} autoComplete="off"/></label>}{secureError&&<p role="alert" className="text-sm text-danger">{secureError}</p>}<button className="btn" disabled={secureBusy}>{secureBusy?"Working…":secureBox==="export"?"Encrypt and export":"Decrypt and import"}</button></form></Modal>}
-      {gmailOpen && <GmailPanel uid={user.id} onClose={() => setGmailOpen(false)} />}
       {msg && <p role="status" className={`mb-4 text-sm ${msg.ok ? "text-ok" : "text-danger"}`}>{msg.text}</p>}
 
       <details className="mb-5 rounded-2xl border border-line bg-panel p-4" open={accOpen} onToggle={(e) => setAccOpen(e.target.open)}>
@@ -290,3 +264,4 @@ export default function Settings() {
     </>
   );
 }
+

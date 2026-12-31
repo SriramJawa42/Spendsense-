@@ -26,3 +26,8 @@ if (/\.apps\.googleusercontent\.com$/.test(clientId)) {
 } else console.log("google.config.json has no client ID yet: Gmail sync will show a setup message.");
 fs.writeFileSync(file, xml);
 console.log("AndroidManifest.xml updated");
+
+const variables="android/variables.gradle";
+if (fs.existsSync(variables) && !fs.readFileSync(variables,"utf8").includes("rgcfaIncludeGoogle"))
+  fs.appendFileSync(variables,"\next.rgcfaIncludeGoogle = true\n");
+if(fs.existsSync("google-services.json")) fs.copyFileSync("google-services.json","android/app/google-services.json");
