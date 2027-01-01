@@ -39,13 +39,30 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Prepare signing key
-        working-directory: ${{ steps.source.outputs.dir }}
+      - name: Verify original signing key
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          ANDROID_EXPECTED_CERT_SHA256: ${{ vars.ANDROID_EXPECTED_CERT_SHA256 }}
+        shell: bash
         run: |
-          mkdir -p "$HOME/.android"
-          if [[ -f android-debug.keystore ]]; then
-            cp android-debug.keystore "$HOME/.android/debug.keystore"
+          set -euo pipefail
+          if [[ -z "$ANDROID_DEBUG_KEYSTORE_BASE64" || -z "$ANDROID_EXPECTED_CERT_SHA256" ]]; then
+            echo "::error::Original installed APK signing key and certificate SHA-256 are required. Do not generate a replacement key or uninstall the existing app."
+            exit 1
           fi
+          normalize() { tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]'; }
+          expected="$(printf '%s' "$ANDROID_EXPECTED_CERT_SHA256" | normalize)"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Invalid expected certificate SHA-256"; exit 1; }
+          mkdir -p "$HOME/.android"
+          umask 077
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          actual="$(keytool -J-Duser.language=en -J-Duser.country=US -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1 | normalize)"
+          [[ "$actual" == "$expected" ]] || { echo "::error::The provided key does not match the installed APK certificate"; exit 1; }
+          if [[ "$actual" == "664339217cd9af747ca9abe6fedede9e4d60de99a91eb1f3723d29e8ef52514d" ]]; then
+            echo "::error::The known v12 repository debug key is public. A secure migration requires owner approval; refusing to distribute with that exposed key."
+            exit 1
+          fi
+          echo "The original signing certificate matches the expected SHA-256."
       - name: Install packages
         working-directory: ${{ steps.source.outputs.dir }}
         run: npm ci --no-audit --no-fund
@@ -71,6 +88,7 @@ jobs:
         run: |
           if [[ ! -d android/app ]]; then npx cap add android; fi
           node scripts/android-prepare.mjs
+          node --input-type=module -e 'import fs from "node:fs"; const v=JSON.parse(fs.readFileSync("package.json","utf8")).version.split(".").map(Number); const base=v[0]*10000+v[1]*100+v[2]; const code=base+Number(process.env.GITHUB_RUN_NUMBER); if(!Number.isSafeInteger(code)||code<=120002||code>2100000000)throw Error("Invalid Android version code"); const p="android/app/build.gradle"; const s=fs.readFileSync(p,"utf8"); if(!/versionCode\s+\d+/.test(s))throw Error("Android versionCode not found"); fs.writeFileSync(p,s.replace(/versionCode\s+\d+/,"versionCode "+code)); fs.writeFileSync("android-version-code.txt",String(code));'
           chmod +x android/gradlew
       - name: Generate app icons
         working-directory: ${{ steps.source.outputs.dir }}
@@ -84,13 +102,30 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon --stacktrace
       - name: Verify APK and prepare download
         working-directory: ${{ steps.source.outputs.dir }}
+        env:
+          ANDROID_EXPECTED_CERT_SHA256: ${{ vars.ANDROID_EXPECTED_CERT_SHA256 }}
+        shell: bash
         run: |
+          set -euo pipefail
           cp android/app/build/outputs/apk/debug/app-debug.apk SpendSense-Offline.apk
           test -s SpendSense-Offline.apk
           unzip -t SpendSense-Offline.apk | tail -1
           unzip -l SpendSense-Offline.apk | grep -F 'assets/public/index.html'
+          tools_dir="$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          normalize() { tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]'; }
+          "$tools_dir/apksigner" verify --verbose --print-certs SpendSense-Offline.apk > apk-signing-report.txt
+          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' apk-signing-report.txt | normalize)"
+          expected="$(printf '%s' "$ANDROID_EXPECTED_CERT_SHA256" | normalize)"
+          [[ "$actual" == "$expected" ]] || { echo "::error::Built APK certificate mismatch"; exit 1; }
+          "$tools_dir/aapt" dump badging SpendSense-Offline.apk > apk-package-report.txt
+          version_code="$(cat android-version-code.txt)"
+          grep -F "package: name='app.spendsense.mobile' versionCode='$version_code'" apk-package-report.txt
+          echo "Verified package, signing certificate, and version code: $version_code"
       - uses: actions/upload-artifact@v4
         with:
           name: SpendSense-Offline-APK
-          path: ${{ steps.source.outputs.dir }}/SpendSense-Offline.apk
+          path: |
+            ${{ steps.source.outputs.dir }}/SpendSense-Offline.apk
+            ${{ steps.source.outputs.dir }}/apk-signing-report.txt
+            ${{ steps.source.outputs.dir }}/apk-package-report.txt
           if-no-files-found: error
