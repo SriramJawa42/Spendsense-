@@ -3,6 +3,18 @@ name: Build Android APK
 on:
   workflow_dispatch:
     inputs:
+      signing_source:
+        description: "Existing signing credential (repository key or legacy GitHub secret)"
+        required: true
+        type: choice
+        options:
+          - repository
+          - legacy-secret
+        default: repository
+      expected_signer_sha256:
+        description: "Required for legacy-secret: SHA-256 of installed APK certificate (hex)"
+        required: false
+        type: string
       enable_firebase:
         description: "Enable Google / phone authentication (requires Firebase secret)"
         required: false
@@ -39,13 +51,33 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Prepare signing key
+      - name: Prepare and pin existing signing key
         working-directory: ${{ steps.source.outputs.dir }}
+        env:
+          SIGNING_SOURCE: ${{ inputs.signing_source || 'repository' }}
+          EXPECTED_LEGACY_SIGNER: ${{ inputs.expected_signer_sha256 }}
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        shell: bash
         run: |
-          mkdir -p "$HOME/.android"
-          if [[ -f android-debug.keystore ]]; then
-            cp android-debug.keystore "$HOME/.android/debug.keystore"
+          set -euo pipefail
+          umask 077
+          signing_file="$RUNNER_TEMP/spendsense-existing.keystore"
+          if [[ "$SIGNING_SOURCE" == legacy-secret ]]; then
+            [[ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" && -n "$EXPECTED_LEGACY_SIGNER" ]] || { echo "::error::Legacy credential and installed APK certificate fingerprint are required."; exit 1; }
+            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$signing_file"
+            expected="$(printf '%s' "$EXPECTED_LEGACY_SIGNER" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          else
+            [[ -s android-debug.keystore ]] || { echo "::error::Existing signing key missing; refusing to generate a replacement."; exit 1; }
+            cp android-debug.keystore "$signing_file"
+            expected="2f9de47d49f40ab7f33d8cc85880fdcf53ad87e019d7c623097a3818c4679673"
           fi
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Invalid expected signing fingerprint."; exit 1; }
+          keytool -exportcert -alias androiddebugkey -storepass android -keystore "$signing_file" -file "$RUNNER_TEMP/spendsense-cert.der"
+          actual="$(sha256sum "$RUNNER_TEMP/spendsense-cert.der" | cut -d ' ' -f1)"
+          [[ "$actual" == "$expected" ]] || { echo "::error::Existing credential does not match expected signer. No replacement key generated."; exit 1; }
+          echo "SPENDSENSE_SIGNING_KEYSTORE=$signing_file" >> "$GITHUB_ENV"
+          echo "SPENDSENSE_EXPECTED_SIGNER=$expected" >> "$GITHUB_ENV"
+          echo "Selected certificate SHA256: $actual"
       - name: Install packages
         working-directory: ${{ steps.source.outputs.dir }}
         run: npm ci --no-audit --no-fund
@@ -79,6 +111,27 @@ jobs:
       - name: Sync bundled assets and plugins
         working-directory: ${{ steps.source.outputs.dir }}
         run: npx cap sync android
+      - name: Explicitly configure Gradle to use the verified key
+        working-directory: ${{ steps.source.outputs.dir }}
+        shell: bash
+        run: |
+          cat >> android/app/build.gradle <<'GRADLE'
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file(System.getenv("SPENDSENSE_SIGNING_KEYSTORE"))
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes {
+                  debug {
+                      signingConfig signingConfigs.debug
+                  }
+              }
+          }
+          GRADLE
       - name: Build installable APK
         working-directory: ${{ steps.source.outputs.dir }}/android
         run: ./gradlew assembleDebug --no-daemon --stacktrace
@@ -89,8 +142,24 @@ jobs:
           test -s SpendSense-Offline.apk
           unzip -t SpendSense-Offline.apk | tail -1
           unzip -l SpendSense-Offline.apk | grep -F 'assets/public/index.html'
+          unzip -l SpendSense-Offline.apk | grep -F 'assets/public/ocr/status.json'
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          build_tools="$(find "$sdk_root/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          "$build_tools/apksigner" verify --verbose --print-certs SpendSense-Offline.apk > apk-signing.txt
+          cat apk-signing.txt
+          signer="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' apk-signing.txt | tr '[:upper:]' '[:lower:]')"
+          [[ "$signer" == "$SPENDSENSE_EXPECTED_SIGNER" ]] || { echo "::error::APK signer differs from selected existing key; refusing to publish."; exit 1; }
+          "$build_tools/aapt" dump badging SpendSense-Offline.apk > apk-package.txt
+          head -1 apk-package.txt
+          expected_code="$(node -p 'const v=require("./package.json").version.split(".").map(Number);v[0]*10000+v[1]*100+v[2]')"
+          grep -F "package: name='app.spendsense.mobile' versionCode='$expected_code'" apk-package.txt
+          # Keep app ID and the HTTPS localhost WebView origin unchanged for local data.
+          node -e 'const c=require("./capacitor.config.json");if(c.appId!=="app.spendsense.mobile"||c.server?.androidScheme!=="https"||c.server?.url)throw Error("App ID or local WebView origin changed");'
       - uses: actions/upload-artifact@v4
         with:
           name: SpendSense-Offline-APK
-          path: ${{ steps.source.outputs.dir }}/SpendSense-Offline.apk
+          path: |
+            ${{ steps.source.outputs.dir }}/SpendSense-Offline.apk
+            ${{ steps.source.outputs.dir }}/apk-signing.txt
+            ${{ steps.source.outputs.dir }}/apk-package.txt
           if-no-files-found: error
