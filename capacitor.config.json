@@ -2,18 +2,7 @@
   "appId": "app.spendsense.mobile",
   "appName": "SpendSense",
   "webDir": "dist",
-  "server": {
-    "androidScheme": "https"
-  },
-  "android": {
-    "allowMixedContent": false
-  },
-  "plugins": {
-    "FirebaseAuthentication": {
-      "providers": [
-        "phone",
-        "google.com"
-      ]
-    }
-  }
+  "server": {"androidScheme": "https"},
+  "android": {"allowMixedContent": false},
+  "plugins": {"FirebaseAuthentication": {"providers": ["phone", "google.com"]}}
 }

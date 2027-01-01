@@ -1,5 +1,5 @@
 {
-  "note": "v10 mobile verification, account management and advisor upgrades. Original v9.5 checksums for modified tracked modules retained in previousHashes. v10.1 bundles registered Firebase web configuration and provider error guidance. v10.2 Google-first login and local profile migration. v10.2.1 explicit localhost mode and origin diagnostics. v11 personal sync, EMI planner, Split and app navigation. Previous tracked checksums retained. v11.1 local-only record storage and Google identity verification; previous checksums archived in v11Baseline. v12 private AI, local model gate, exact calculators, offline OCR and local speech. v11.1 tracked checksums archived.",
+  "note": "v10 mobile verification, account management and advisor upgrades. Original v9.5 checksums for modified tracked modules retained in previousHashes. v10.1 bundles registered Firebase web configuration and provider error guidance. v10.2 Google-first login and local profile migration. v10.2.1 explicit localhost mode and origin diagnostics. v11 personal sync, EMI planner, Split and app navigation. Previous tracked checksums retained. v11.1 local-only record storage and Google identity verification; previous checksums archived in v11Baseline. v12 private AI, local model gate, exact calculators, offline OCR and local speech. v11.1 tracked checksums archived. v12.0.2: Android-only local password profiles, optional Firebase APK flavor, bundled Inter fonts.",
   "files": {
     "api/_lib/common.js": "1cc16d4639a5a9d3029d689b5adcccdc6967b1167ff744a23db30593d4361122",
     "api/_lib/scanCheck.js": "c9f3a406d266d6dac2f37015e1cd00b8f5829a018f8527497b7b8d1ef14bfd99",
@@ -15,7 +15,7 @@
     "src/advisor/AdvisorLauncher.jsx": "9b98af4526ec685f33998bb3e56cacfafa4d5c25892d7e49a972152be5772662",
     "src/advisor/local.js": "4ed742021a9cdc8cf77770817a20a88376a10498c8361e442b56d5abaf8d5e11",
     "src/advisor/service.js": "c81f085b8154b4763074e48daed16847647c209b73aadd29af9b0d1fbd3fe2e0",
-    "src/auth/AuthContext.jsx": "d88aa35408289fa03b52087f9020685ea43ace4997acef343e3e07c81fe96c2e",
+    "src/auth/AuthContext.jsx": "4d53c746bd78496ad7075de4b4539cac64d59bb1750ec83e57d0090d2ad0ef3b",
     "src/auth/crypto.js": "f39ffe6acbe510436f2f2e4f2c453b401e8f19c93a8fbcdfd31bedaafcea72e7",
     "src/auth/permissions.js": "93cd578ab5219ec8e6293e519e8dde74abacc1f8fc4839d603063c71a0804890",
     "src/auth/store.js": "536e7b740ce90f1a73c5b143f6c7238cedef4ad03fdedb1a4de884640cf4ea5e",
@@ -33,7 +33,7 @@
     "src/components/TxList.jsx": "6cfc76cdbfc2e07a932a6bb8601771a7e818fbcd70f13ab504206aec944637d3",
     "src/components/ui.jsx": "c67d12b1e5bc67b03daa4f142f1733d7cc573a36b4f55cfa365f6c229cfbb39f",
     "src/dataStore.js": "22d434637ce4e0fb4e787218c0c3f120f937326e9101876ea480f7d24b9e3938",
-    "src/main.jsx": "93a5e977d8665fefd26af8f30219ba6ff6746e73d0fc71147ea31b57c592e8e6",
+    "src/main.jsx": "d478b4980a1cbb5c16d7c2a728973523b3570bfefced3ff8cfe7762378403c39",
     "src/native.js": "b43e82cff4c94df0db1b22911941c21632ab09bbc2e842d13afe18f9e7800cf7",
     "src/options.jsx": "499fa24d7eb035e6fb2496b73588a1448b218c424a34d0b0cdf9833b5b1c25f6",
     "src/pages/Accounts.jsx": "84984f1747e74e1066dc840454d0805a47416446e206cfb607608a0f9bbd7f84",
@@ -41,10 +41,10 @@
     "src/pages/Budgets.jsx": "32a5e0a9d5da1a4efb1efd9cd8f160fcb59f6203301b997849b197ae6f84ecdc",
     "src/pages/Calculators.jsx": "4f860ddf1f9bf50731059871ae7ed297c06b6bccacdc5bcb57d99e84156e73dd",
     "src/pages/Dashboard.jsx": "e4c519f27eb66d0c0cdead88001447f4ae5d26e378695a07594b4d1de38ece8a",
-    "src/pages/Help.jsx": "27ce7c999e5b31489dbbbdf549aa385b96deba701dd29f55d0d1eee5945e499c",
+    "src/pages/Help.jsx": "bfce47e992f10051fdc1e7cd40903d322087e1309d7aca024455de373a162d3d",
     "src/pages/Hub.jsx": "bb10edabed8184c769a97baec10bd3f8e3891e64ae01ce587e411eda93547678",
     "src/pages/Insights.jsx": "4b13a9dbea27f3d8c7adff51a0dec1af654d63e448c9ebaaead41c0083dce4ad",
-    "src/pages/Login.jsx": "b5008e0084fd8d0c7aac08fb05d0f6588c2f5964d69cea1188feeb95278518bb",
+    "src/pages/Login.jsx": "8bf47be089d3e0db71de584ee41750c7bed0797b3f196c3e5aca48a130cf03e3",
     "src/pages/Profile.jsx": "f9ed7671f03835a966434ea26400b19c1ea6aa25c7dccefe902ae0154be262bd",
     "src/pages/Records.jsx": "0cc76a04fe17963ba602b63b8c49ec8f562a242547de1b2786fa86ab9d8b2bf8",
     "src/pages/Scan.jsx": "8dce3b3942efaadb98f41732aa25a40533aa4296e5a8557c585d0dc7539e3c03",
@@ -88,7 +88,7 @@
     "src/advisor/taxEstimate.js": "827cfa0cf2f95d45b85f5dd8df3e64a319ec523103214930ce2087bbcf96ade7",
     "scripts/test-enhanced-ai.mjs": "4d26fe37927c7b2ea7a525313be47a5ac0afffbaaa4886c4410c25bcdc3936f7",
     "src/auth/biometric.js": "0c91a42f8b5a4686f022020fb8255057c0c757701d9913d436f7c058d05c8302",
-    "src/auth/provider.js": "75b091d1d3eab91917a66c788aa21f8f00f32e51d36f4e3deb2dfa491d15db7a",
+    "src/auth/provider.js": "c8400809e9b028425c9767a9a4eee8f627c1ee5067ec0b3378de82ad15e63ca5",
     "src/advisor/review.js": "fcd1e578185bf1dd13753a5d6f168282669dbd6e5accd2c5388bc488e13b576b",
     "scripts/test-review.mjs": "c60aad0b3b3c618956a250f8f0ae35d44dacb3154ad4baddc1b63a94bb5be814",
     "src/auth/firebase-web.json": "3c94847aa2f66642e6bbb43385533e6b7c06cd9f7bfcd7e06af68feeeb553386",
@@ -187,5 +187,12 @@
     "src/advisor/calc.js": "ff7db3c61721b4e4e97d81f734de574b9e6cab7bfc0dc4d181fffd539ce2706d",
     "src/advisor/appTools.js": "8256c2f325d9e16b818cfb1b83c0a34dc99ee459214cb6e2145ec616321a8345",
     "src/advisor/education.js": "1e883190539bdf68b91aadcb0678803d7d2cdac61750523329c507d6881b0f45"
+  },
+  "v12_0_1OfflineBaseline": {
+    "src/auth/AuthContext.jsx": "d88aa35408289fa03b52087f9020685ea43ace4997acef343e3e07c81fe96c2e",
+    "src/main.jsx": "93a5e977d8665fefd26af8f30219ba6ff6746e73d0fc71147ea31b57c592e8e6",
+    "src/pages/Help.jsx": "27ce7c999e5b31489dbbbdf549aa385b96deba701dd29f55d0d1eee5945e499c",
+    "src/pages/Login.jsx": "b5008e0084fd8d0c7aac08fb05d0f6588c2f5964d69cea1188feeb95278518bb",
+    "src/auth/provider.js": "75b091d1d3eab91917a66c788aa21f8f00f32e51d36f4e3deb2dfa491d15db7a"
   }
 }

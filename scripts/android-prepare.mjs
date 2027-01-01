@@ -30,4 +30,15 @@ console.log("AndroidManifest.xml updated");
 const variables="android/variables.gradle";
 if (fs.existsSync(variables) && !fs.readFileSync(variables,"utf8").includes("rgcfaIncludeGoogle"))
   fs.appendFileSync(variables,"\next.rgcfaIncludeGoogle = true\n");
-if(fs.existsSync("google-services.json")) fs.copyFileSync("google-services.json","android/app/google-services.json");
+const capConfig=JSON.parse(fs.readFileSync("capacitor.config.json","utf8"));
+const included=capConfig.android?.includePlugins;
+if(fs.existsSync("google-services.json") && (!included || included.includes("@capacitor-firebase/authentication"))) fs.copyFileSync("google-services.json","android/app/google-services.json");
+
+const appGradle="android/app/build.gradle";
+if(fs.existsSync(appGradle)) {
+  const pkg=JSON.parse(fs.readFileSync("package.json","utf8"));
+  const ver=pkg.version.split(".").map(Number);
+  const code=ver[0]*10000+ver[1]*100+ver[2];
+  const current=fs.readFileSync(appGradle,"utf8");
+  fs.writeFileSync(appGradle,current.replace(/versionCode\s+\d+/,"versionCode "+code).replace(/versionName\s+"[^"]+"/,'versionName "'+pkg.version+'"'));
+}

@@ -10,6 +10,3 @@ android
 !.env.example
 .tmp-*
 google-services.json
-
-.vercel
-.env*

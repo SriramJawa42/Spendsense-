@@ -13,7 +13,7 @@ const GUIDE = [
   ["Backup & restore", ["Settings, Backup & Restore: export a backup file, import it later, or turn on Auto backup to keep a daily copy on this device."]],
 ];
 const FAQ = [
-  ["Can I use it without internet?", "Once signed in, you can edit local records offline. Google sign-in needs a connection. Scanning in English works offline too. Other scan languages need installed local packs. The optional language model may need a one-time download. No AI inference needs internet."],
+  ["Can I use it without internet?", "In the Android app, create a device-only profile or sign in to it with your password without internet. Google sign-in needs a connection. Existing verified profiles can also use their configured local password or fingerprint. Scanning in English works offline too. Other scan languages need installed local packs. The optional language model may need a one-time download. No AI inference needs internet."],
   ["Is my financial data safe? Where is it stored?", "Personal records and group ledgers are stored on this device. Google verifies your identity. Receipt photos and AI prompts stay here. Manual sharing sends selected information only when you choose to share it. The AI assistant never uploads it."],
   ["How do I back up my expenses?", "Settings, Backup & Restore, Export backup. Save the file somewhere safe. Auto backup also keeps a daily copy on the device."],
   ["How do I restore my data on a new phone?", "Export a backup from your old device. Sign in on the new device, then use Settings → Backup & Restore → Import file."],

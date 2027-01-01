@@ -36,5 +36,8 @@ try {
   if (pick) { fs.copyFileSync(pick, path.join(out, "lang", "eng.traineddata.gz")); status.eng = true; }
 } catch (e) { console.warn("English language data not copied:", e.message); }
 
+status.worker ||= fs.existsSync(path.join(out, "worker.min.js"));
+status.core ||= fs.existsSync(path.join(out, "tesseract-core-lstm.wasm.js")) && fs.existsSync(path.join(out, "tesseract-core-lstm.wasm"));
+status.eng ||= fs.existsSync(path.join(out, "lang", "eng.traineddata.gz"));
 fs.writeFileSync(path.join(out, "status.json"), JSON.stringify(status));
 console.log("OCR assets:", status, status.worker && status.core && status.eng ? "(offline scanning enabled)" : "(will download the engine online)");

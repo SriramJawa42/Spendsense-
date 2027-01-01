@@ -1,4 +1,4 @@
-import { registerPlugin } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { initializeApp } from "@firebase/app";
 import { initializeAuth, browserSessionPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signInWithPhoneNumber, RecaptchaVerifier } from "@firebase/auth";
 import { isNative } from "../native";
@@ -13,8 +13,8 @@ const overrides = {
 };
 const config = import.meta.env.MODE !== "spendsense" && Object.values(overrides).some(Boolean) ? overrides : defaults;
 export const projectName = config.projectId;
-const native = isNative() && registerPlugin("FirebaseAuthentication");
-export const available = !!native || Object.values(config).every(Boolean);
+const native = isNative() && Capacitor.isPluginAvailable("FirebaseAuthentication") && registerPlugin("FirebaseAuthentication");
+export const available = isNative() ? !!native : Object.values(config).every(Boolean);
 export const googleReady = available;
 let web;
 function auth() {
@@ -26,6 +26,7 @@ function auth() {
 
 export async function googleProof() {
 
+  if (!available) throw Error("Google sign-in is unavailable in this build.");
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   const {user} = native ? await native.signInWithGoogle() : await signInWithPopup(auth(), provider);
@@ -43,6 +44,7 @@ async function proof({user}, phone) {
 }
 
 export async function sendCode(phone, resendCode=false) {
+  if (!available) throw Error("Mobile verification is unavailable in this build.");
   if (!native) {
     const verifier = new RecaptchaVerifier(auth(), "captcha", {size:"invisible"});
     try {
@@ -67,5 +69,6 @@ export async function sendCode(phone, resendCode=false) {
 }
 
 export async function endCloudSession(){
+  if (!available) return;
   try { await (native || auth()).signOut(); } catch { /* no active session */ }
 }

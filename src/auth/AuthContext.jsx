@@ -4,6 +4,7 @@ import { addAudit, getSession, getUsers, saveSession, saveUsers } from "./store"
 import { dropData } from "../dataStore";
 import { can as canRole } from "./permissions";
 import { uid } from "../utils";
+import { isNative } from "../native";
 import { bioDisable, bioEnable, bioEnabledFor, bioLastUser, bioRemember, bioVerify } from "./biometric";
 
 const Ctx = createContext(null);
@@ -13,6 +14,7 @@ const IDLE_MS = 30 * 60 * 1000;
 const MAX_FAILS = 5;
 const LOCK_MS = 5 * 60 * 1000;
 const USERNAME_RE = /^[a-z0-9_.]{3,20}$/;
+const eligible = (u) => !!(u?.phoneUid || u?.googleSub || (isNative() && u?.localProfile === true));
 
 async function makeUser({ username, name, email, role, password, mustChange }) {
   const salt = newSalt();
@@ -35,7 +37,7 @@ export function AuthProvider({ children }) {
 
   const commit = useCallback((next) => { usersRef.current = next; setUsers(next); saveUsers(next); }, []);
 
-  const user = users.find((u) => u.id === sessionId && (u.phoneUid || u.googleSub) && u.active) || null;
+  const user = users.find((u) => u.id === sessionId && eligible(u) && u.active) || null;
   const userRef = useRef(user);
   userRef.current = user;
 
@@ -68,9 +70,9 @@ export function AuthProvider({ children }) {
   }, [user?.id, logout]);
 
   // ---- Authentication ----
-  const denied = {ok:false,error:"Check your details or continue with Google."};
+  const denied = {ok:false,error:"Check your username, email, mobile number or password."};
   function enter(u, method) {
-    if (!u?.active || !(u.phoneUid || u.googleSub)) return denied;
+    if (!u?.active || !eligible(u)) return denied;
     pending.current=null;
     const current={...u,failed:0,lockedUntil:0,lastLogin:new Date().toISOString()};
     const list=usersRef.current;
@@ -90,8 +92,17 @@ export function AuthProvider({ children }) {
     return false;
   }
   async function login(phone,password) {
-    const u=usersRef.current.find(x=>x.passwordEnabled && ((x.phoneUid && x.phone===phone) || (x.googleSub && x.googleEmail===phone.trim().toLowerCase())));
+    const u=usersRef.current.find(x=>x.passwordEnabled && ((x.phoneUid && x.phone===phone) || (x.googleSub && x.googleEmail===phone.trim().toLowerCase()) || (isNative() && x.localProfile === true && x.username===phone.trim().toLowerCase())));
     return await checkPassword(u,password)?enter(u,"Password"):denied;
+  }
+  // A new device-only profile is not a Google/phone verified identity and does not inherit any existing records.
+  async function createLocalProfile({username,name,password}) {
+    if (!isNative()) return denied;
+    const error=await validateNew({username,name,password});
+    if(error) return {ok:false,error};
+    const u=await makeUser({username:username.trim(),name:name.trim(),role:usersRef.current.length?"user":"admin",password});
+    if(usersRef.current.some(x=>x.username===u.username)) return {ok:false,error:"That username is taken."};
+    return enter({...u,localProfile:true,passwordEnabled:true},"Device-only password");
   }
   function acceptProof(identity) {
     const list=usersRef.current;
@@ -123,7 +134,7 @@ export function AuthProvider({ children }) {
       u=await makeUser({name:g.name || g.email.split("@")[0],email:g.email,username:"u"+random.replaceAll("-","").slice(0,14),role:usersRef.current.length?"user":"admin",password:random});
       u.passwordEnabled=false;
     } else {
-      u=usersRef.current.find(x=>!x.googleSub && !x.phoneUid && x.username===username.trim().toLowerCase());
+      u=usersRef.current.find(x=>!x.googleSub && !x.phoneUid && !x.localProfile && x.username===username.trim().toLowerCase());
       if(!u || (u.username==="admin" && u.mustChange) || !await checkPassword(u,password)) return denied;
       u={...u,passwordEnabled:true};
     }
@@ -136,7 +147,7 @@ export function AuthProvider({ children }) {
     setNotice("");
     const id = bioLastUser();
     const u = id && usersRef.current.find((x) => x.id === id);
-    if (!(u?.phoneUid || u?.googleSub) || !u.active || !bioEnabledFor(id)) return { ok: false, error: "Sign in with Google once, then turn on fingerprint in Settings." };
+    if (!eligible(u) || !u.active || !bioEnabledFor(id)) return { ok: false, error: "Sign in, then turn on fingerprint in Settings." };
     if (u.lockedUntil > Date.now()) return { ok: false, error: `Too many attempts. Try again in ${Math.ceil((u.lockedUntil - Date.now()) / 60000)} min.` };
     const v = await bioVerify(u.id, "Sign in to SpendSense");
     if (!v.ok) return v;
@@ -149,10 +160,10 @@ export function AuthProvider({ children }) {
     const match=list.find(x=>x.googleSub===g.sub);
     if(match)return enter({...match,googleEmail:g.email},"Google");
     if(list.some(x=>x.googleSub && x.googleEmail===g.email)) return denied;
-    const legacy=list.find(x=>!x.googleSub && x.googleEmail===g.email);
+    const legacy=list.find(x=>!x.googleSub && !x.localProfile && x.googleEmail===g.email);
     if(legacy)return enter({...legacy,googleSub:g.sub,passwordEnabled:legacy.passwordEnabled??false},"Google");
     pending.current={google:g,expires:Date.now()+300000};
-    if(list.some(x=>x.active && !x.googleSub && !(x.username==="admin" && x.mustChange)))return {setup:true};
+    if(list.some(x=>x.active && !x.googleSub && !x.localProfile && !(x.username==="admin" && x.mustChange)))return {setup:true};
     return finish({mode:"new"});
   }
   async function linkGoogle() {
@@ -252,7 +263,7 @@ export function AuthProvider({ children }) {
 
   const value = {
     ready, user, users: user ? users.filter(x=>!x.googleSub || x.id===user.id) : users, notice, clearNotice: () => setNotice(""),
-    login, loginGoogle, linkGoogle, loginBiometric, enableFingerprint, disableFingerprint, bioEnabled: (id) => bioEnabledFor(id), requestOtp, verifyOtp, finish, cancelOtp:()=>{pending.current=null;}, logout, log, createUser, updateUser, resetPassword, deleteUser, updateProfile, changePassword,
+    login, createLocalProfile, loginGoogle, linkGoogle, loginBiometric, enableFingerprint, disableFingerprint, bioEnabled: (id) => bioEnabledFor(id), requestOtp, verifyOtp, finish, cancelOtp:()=>{pending.current=null;}, logout, log, createUser, updateUser, resetPassword, deleteUser, updateProfile, changePassword,
     can: (perm) => !(user?.googleSub && ["dashboard:all","audit:all"].includes(perm)) && canRole(user?.role, perm),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
